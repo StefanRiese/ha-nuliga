@@ -54,6 +54,9 @@
     "calendar": {
       "matches": {
         "name": "Spiele"
+      },
+      "league": {
+        "name": "Spiele der Liga"
       }
     },
     "sensor": {
@@ -76,6 +79,9 @@
       },
       "form": {
         "name": "Form"
+      },
+      "league_week": {
+        "name": "Liga diese Woche"
       }
     },
     "binary_sensor": {
@@ -103,6 +109,22 @@
     "season_ended": {
       "title": "Die Saison von {team} ist vorbei",
       "description": "{team} hat keine anstehenden Spiele mehr und das letzte war vor mehr als drei Wochen. Sobald die neue Saison im Portal angelegt ist, öffne **Einstellungen → Geräte & Dienste → nuLiga**, wähle das Drei-Punkte-Menü dieser Mannschaft und dann **Neu konfigurieren**, um die neue Liga auszuwählen."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Aktualisierung",
+        "description": "Wie oft nuLiga nach neuen Daten gefragt wird. Das Portal ist ein öffentlicher Dienst, deshalb sind mindestens 5 Minuten erlaubt.",
+        "data": {
+          "scan_interval": "Aktualisierung",
+          "match_day_interval": "Aktualisierung am Spieltag"
+        },
+        "data_description": {
+          "scan_interval": "Minuten zwischen zwei Abfragen an normalen Tagen.",
+          "match_day_interval": "Minuten zwischen zwei Abfragen an einem Tag mit Spiel. Der kürzere der beiden Werte gilt."
+        }
+      }
     }
   }
 }

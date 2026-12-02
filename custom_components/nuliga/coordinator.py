@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from datetime import timedelta
 from dataclasses import dataclass, field
 
 from homeassistant.config_entries import ConfigEntry
@@ -17,18 +18,27 @@ from homeassistant.util import dt as dt_util
 
 from .client import Goals, Meeting, ParseError, Result, StandingsRow
 from .client.api import NuLigaApi, NuLigaError
-from .client.logic import detect_changes, outcome, season_ended
+from .client.logic import (
+    detect_changes,
+    is_match_today,
+    outcome,
+    season_ended,
+    standing_of,
+)
 from .const import (
     CONF_CHAMPIONSHIP,
     CONF_GROUP,
     CONF_ICS_URL,
+    CONF_MATCH_DAY_INTERVAL,
     CONF_PORTAL,
+    CONF_SCAN_INTERVAL,
     CONF_TEAM_NAME,
+    DEFAULT_MATCH_DAY_MINUTES,
+    DEFAULT_SCAN_MINUTES,
     DOMAIN,
     EVENT_MATCH_CHANGED,
     MAX_REPORTS_PER_REFRESH,
     SIGNAL_CHANGE,
-    UPDATE_INTERVAL,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -59,13 +69,34 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
             _LOGGER,
             name=DOMAIN,
             config_entry=entry,
-            update_interval=UPDATE_INTERVAL,
+            update_interval=self._normal_interval(entry),
         )
         self.api = NuLigaApi(async_get_clientsession(hass), entry.data[CONF_PORTAL])
         self.last_change = None
         self.changes: list[dict] = []
         self._goals: dict[str, Goals] = {}
         self._store: Store[dict[str, list]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.goals")
+        self._rank_store: Store[dict[str, int]] = Store(
+            hass, 1, f"{DOMAIN}.{entry.entry_id}.ranks"
+        )
+        # rank of the team after n played matches, as last seen
+        self.rank_history: dict[int, int] = {}
+
+    @staticmethod
+    def _normal_interval(entry: ConfigEntry) -> timedelta:
+        return timedelta(minutes=entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_MINUTES))
+
+    def _next_interval(self, data: TeamData) -> timedelta:
+        """Poll faster on a match day, as set in the options."""
+        normal = self._normal_interval(self.config_entry)
+        if is_match_today(data.meetings, dt_util.now()):
+            fast = timedelta(
+                minutes=self.config_entry.options.get(
+                    CONF_MATCH_DAY_INTERVAL, DEFAULT_MATCH_DAY_MINUTES
+                )
+            )
+            return min(normal, fast)
+        return normal
 
     async def _async_setup(self) -> None:
         stored = await self._store.async_load() or {}
@@ -74,6 +105,9 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
                 self._goals[report_id] = Goals(*values)
             except TypeError:
                 continue
+        for played, rank in (await self._rank_store.async_load() or {}).items():
+            if str(played).isdigit() and isinstance(rank, int):
+                self.rank_history[int(played)] = rank
 
     async def _async_update_data(self) -> TeamData:
         data = self.config_entry.data
@@ -100,11 +134,20 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
 
         if results is not None:
             await self._update_goals(results, errors)
+        if standing_rows is not None:
+            await self._record_rank(standing_rows)
         new = TeamData(calendar, results, standing_rows, dict(self._goals), errors)
+        self.update_interval = self._next_interval(new)
         self._update_repair_issue(new)
         if self.data is not None:
             self._fire_changes(new)
         return new
+
+    async def _record_rank(self, standings: list[StandingsRow]) -> None:
+        row = standing_of(standings, self.config_entry.data[CONF_TEAM_NAME])
+        if row is not None and self.rank_history.get(row.played) != row.rank:
+            self.rank_history[row.played] = row.rank
+            await self._rank_store.async_save({str(k): v for k, v in self.rank_history.items()})
 
     async def _update_goals(self, results: list[Result], errors: dict[str, str]) -> None:
         """Read the final score of our played matches, a few per refresh."""

@@ -54,6 +54,9 @@
     "calendar": {
       "matches": {
         "name": "Matches"
+      },
+      "league": {
+        "name": "League matches"
       }
     },
     "sensor": {
@@ -76,6 +79,9 @@
       },
       "form": {
         "name": "Form"
+      },
+      "league_week": {
+        "name": "League this week"
       }
     },
     "binary_sensor": {
@@ -103,6 +109,22 @@
     "season_ended": {
       "title": "Season of {team} is over",
       "description": "{team} has no upcoming matches and the last one was more than three weeks ago. When the new season has started on the portal, open **Settings → Devices & services → nuLiga**, choose the three-dot menu of this team and select **Reconfigure** to pick its new league."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Update intervals",
+        "description": "How often nuLiga is asked for new data. The portal is a public service, so the shortest interval is 5 minutes.",
+        "data": {
+          "scan_interval": "Update interval",
+          "match_day_interval": "Update interval on match days"
+        },
+        "data_description": {
+          "scan_interval": "Minutes between updates on normal days.",
+          "match_day_interval": "Minutes between updates on a day with a match. The shorter of the two values is used."
+        }
+      }
     }
   }
 }

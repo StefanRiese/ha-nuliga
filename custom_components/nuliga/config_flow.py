@@ -5,7 +5,14 @@ from __future__ import annotations
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlowWithReload,
+)
+from homeassistant.core import callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -16,12 +23,18 @@ from .const import (
     CONF_CLUB,
     CONF_GROUP,
     CONF_ICS_URL,
+    CONF_MATCH_DAY_INTERVAL,
     CONF_PORTAL,
+    CONF_SCAN_INTERVAL,
     CONF_TEAM_LABEL,
     CONF_TEAM_NAME,
     CONF_TEAMTABLE,
+    DEFAULT_MATCH_DAY_MINUTES,
     DEFAULT_PORTAL,
+    DEFAULT_SCAN_MINUTES,
     DOMAIN,
+    MAX_INTERVAL_MINUTES,
+    MIN_INTERVAL_MINUTES,
 )
 
 MAX_CLUB_RESULTS = 50
@@ -30,6 +43,11 @@ MIN_SEARCH_LENGTH = 2
 
 class NuLigaConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlowWithReload:
+        return NuLigaOptionsFlow()
 
     def __init__(self) -> None:
         self._host = DEFAULT_PORTAL
@@ -237,3 +255,39 @@ class NuLigaConfigFlow(ConfigFlow, domain=DOMAIN):
                 current, unique_id=unique_id, title=title, data_updates=data
             )
         return self.async_create_entry(title=title, data=data)
+
+
+def _minutes() -> selector.NumberSelector:
+    return selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=MIN_INTERVAL_MINUTES,
+            max=MAX_INTERVAL_MINUTES,
+            step=1,
+            unit_of_measurement="min",
+            mode=selector.NumberSelectorMode.BOX,
+        )
+    )
+
+
+class NuLigaOptionsFlow(OptionsFlowWithReload):
+    """How often the portal is asked, normally and on a match day."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(
+                data={key: int(value) for key, value in user_input.items()}
+            )
+        options = self.config_entry.options
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_SCAN_INTERVAL,
+                    default=options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_MINUTES),
+                ): _minutes(),
+                vol.Required(
+                    CONF_MATCH_DAY_INTERVAL,
+                    default=options.get(CONF_MATCH_DAY_INTERVAL, DEFAULT_MATCH_DAY_MINUTES),
+                ): _minutes(),
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema)

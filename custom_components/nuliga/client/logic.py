@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from .models import Goals, Meeting, Result, StandingsRow
 
@@ -129,8 +129,6 @@ def goal_totals(results: list[Result], goals: dict[str, Goals], team: str) -> di
 
 def season_ended(meetings: list[Meeting], now: datetime, grace_days: int = 21) -> bool:
     """No upcoming match, and the last one ended more than ``grace_days`` ago."""
-    from datetime import timedelta
-
     live = [m for m in meetings if not m.cancelled]
     if not live or any(m.end > now for m in live):
         return False
@@ -187,3 +185,44 @@ def previous_meeting(
         if r.played and r.start is not None and r.start < before and {r.home, r.away} == pair
     ]
     return max(earlier, key=lambda r: r.start, default=None)
+
+
+def standing_gaps(standings: list[StandingsRow], team: str) -> dict | None:
+    """League points to the leader and to the teams directly above and below."""
+    index = next((i for i, row in enumerate(standings) if row.team == team), None)
+    if index is None:
+        return None
+    me = standings[index]
+    gaps: dict = {"points_to_leader": max(0, standings[0].points_for - me.points_for)}
+    if index > 0:
+        above = standings[index - 1]
+        gaps.update(team_above=above.team, points_to_above=above.points_for - me.points_for)
+    if index < len(standings) - 1:
+        below = standings[index + 1]
+        gaps.update(team_below=below.team, points_to_below=me.points_for - below.points_for)
+    return gaps
+
+
+def rank_change(history: dict[int, int], played: int, rank: int) -> int | None:
+    """Places gained (positive) or lost (negative) since the last recorded earlier matchday."""
+    earlier = [p for p in history if p < played]
+    return history[max(earlier)] - rank if earlier else None
+
+
+def league_week(
+    results: list[Result], reference: datetime | None
+) -> list[Result]:
+    """All league matches in the calendar week (Monday to Sunday) of ``reference``."""
+    if reference is None:
+        return []
+    week = reference.isocalendar()[:2]
+    found = [
+        r
+        for r in results
+        if r.start is not None and r.start.astimezone(reference.tzinfo).isocalendar()[:2] == week
+    ]
+    return sorted(found, key=lambda r: (r.start, r.number))
+
+
+def league_match_end(result: Result, minutes: int) -> datetime:
+    return result.start + timedelta(minutes=minutes)

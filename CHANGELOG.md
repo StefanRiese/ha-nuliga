@@ -6,6 +6,18 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-02
+
+### Added
+- **Update intervals** can be set under **Configure** on the integration: one for normal days and a shorter one for match days, so results appear sooner. The shortest interval is 5 minutes, the defaults are 30 and 10 minutes.
+- A **League matches** calendar with every match of the league, including the other teams. Played matches show their league points in the description.
+- A **League this week** sensor with all matches of the current match week (Monday to Sunday), for example to see how your rivals did. Its `matches` attribute is meant for a dashboard card.
+- The table position sensor shows the gap in points to the leader and to the teams above and below, how many places the team gained or lost since the last matchday (`rank_change`), and the rank after every matchday seen (`rank_history`). The history starts with this version, it cannot be reconstructed for earlier matchdays.
+- The dashboard example shows the new data.
+
+### Notes
+- On match days the portal is asked more often than before (every 10 minutes instead of 30). Set both intervals to 30 to keep the old behaviour.
+
 ## [0.2.3] - 2026-12-02
 
 ### Fixed

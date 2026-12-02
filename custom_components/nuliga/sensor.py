@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import UnitOfTime
 from homeassistant.util import dt as dt_util
@@ -15,7 +17,10 @@ from .client.logic import (
     minutes_until,
     next_meeting,
     outcome,
+    league_week,
     previous_meeting,
+    rank_change,
+    standing_gaps,
     standing_of,
     streak,
 )
@@ -32,6 +37,7 @@ async def async_setup_entry(hass, entry: NuLigaConfigEntry, async_add_entities):
             LastResultSensor(coordinator),
             FormSensor(coordinator),
             TableRankSensor(coordinator),
+            LeagueWeekSensor(coordinator),
         ]
     )
 
@@ -267,7 +273,70 @@ class TableRankSensor(_Base):
                 for r in data.standings
             ],
         }
+        attributes.update(standing_gaps(data.standings, self.team) or {})
+        history = self.coordinator.rank_history
+        attributes["rank_history"] = [
+            {"played": played, "rank": history[played]} for played in sorted(history)
+        ]
+        change = rank_change(history, row.played, row.rank)
+        if change is not None:
+            attributes["rank_change"] = change
         totals = goal_totals(data.results or [], data.goals, self.team)
         if totals:
             attributes.update(totals)
         return attributes
+
+
+class LeagueWeekSensor(_Base):
+    """The league's matches in the week of the team's next (or last) match."""
+
+    key = "league_week"
+    _attr_icon = "mdi:calendar-week"
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.data.results is not None
+
+    def _reference(self):
+        data = self.coordinator.data
+        meeting = next_meeting(data.meetings, dt_util.now())
+        if meeting is not None:
+            return meeting.start
+        last = last_result(data.results or [], self.team)
+        return last.start if last else None
+
+    def _matches(self):
+        return league_week(self.coordinator.data.results or [], self._reference())
+
+    @property
+    def native_value(self):
+        return len(self._matches())
+
+    @property
+    def extra_state_attributes(self):
+        matches = self._matches()
+        if not matches:
+            return None
+        goals = self.coordinator.data.goals
+        return {
+            "week_start": (
+                matches[0].start.date() - timedelta(days=matches[0].start.weekday())
+            ).isoformat(),
+            "matches": [
+                {
+                    "home": r.home,
+                    "away": r.away,
+                    "start": r.start.isoformat(),
+                    "ours": self.team in (r.home, r.away),
+                    "played": r.played,
+                    "points": f"{r.home_points}:{r.away_points}" if r.played else None,
+                    "goals": (
+                        f"{goals[r.report_id].home}:{goals[r.report_id].away}"
+                        if r.report_id in goals
+                        else None
+                    ),
+                    "rescheduled": r.rescheduled,
+                }
+                for r in matches
+            ],
+        }

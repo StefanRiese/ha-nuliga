@@ -158,6 +158,8 @@ async def test_entities(hass: HomeAssistant, portal) -> None:
         "form",
         "match_change",
         "table_rank",
+        "league",
+        "league_week",
     }
 
     nxt = hass.states.get(ids["next_match"])
@@ -374,3 +376,126 @@ async def test_event_entity_reports_changes(hass: HomeAssistant, portal) -> None
     assert state.attributes["opponent"] == results[ours].away
     assert state.attributes["event_types"] == ["added", "rescheduled", "cancelled", "result"]
     assert "change" not in state.attributes and "entry_id" not in state.attributes
+
+
+# --- options, league overview --------------------------------------------------
+
+
+async def test_options_set_the_update_intervals(hass: HomeAssistant, portal, freezer) -> None:
+    entry = await setup(hass)
+    coordinator = entry.runtime_data
+    assert coordinator.update_interval == timedelta(minutes=30)  # the default
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "init"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"scan_interval": 60, "match_day_interval": 5}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {"scan_interval": 60, "match_day_interval": 5}
+    await hass.async_block_till_done()  # the entry reloads with the new options
+
+    coordinator = entry.runtime_data
+    assert coordinator.update_interval == timedelta(minutes=60)  # no match today
+    freezer.move_to("2026-12-06 08:00:00+01:00")  # the day of the match
+    await coordinator.async_refresh()
+    assert coordinator.update_interval == timedelta(minutes=5)
+    freezer.move_to("2026-12-07 08:00:00+01:00")
+    await coordinator.async_refresh()
+    assert coordinator.update_interval == timedelta(minutes=60)
+
+
+async def test_match_day_never_polls_slower_than_normal(hass: HomeAssistant, portal, freezer) -> None:
+    entry = await setup(hass)
+    hass.config_entries.async_update_entry(
+        entry, options={"scan_interval": 5, "match_day_interval": 20}
+    )
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+    freezer.move_to("2026-12-06 08:00:00+01:00")
+    await coordinator.async_refresh()
+    assert coordinator.update_interval == timedelta(minutes=5)
+
+
+async def test_options_reject_intervals_below_five_minutes(hass: HomeAssistant, portal) -> None:
+    entry = await setup(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    schema = result["data_schema"]
+    try:
+        schema({"scan_interval": 1, "match_day_interval": 10})
+    except Exception as error:  # voluptuous Invalid
+        assert "scan_interval" in str(error) or "value must be at least" in str(error)
+    else:
+        raise AssertionError("an interval of 1 minute was accepted")
+
+
+async def test_table_gaps_and_rank_history(hass: HomeAssistant, portal) -> None:
+    entry = await setup(hass)
+    attributes = hass.states.get(entity_ids(hass)["table_rank"]).attributes
+    assert attributes["points_to_leader"] == 6
+    assert attributes["team_above"] == "TG Biblis" and attributes["points_to_above"] == 0
+    assert attributes["team_below"].startswith("JSG Groß-Rohrheim")
+    assert attributes["rank_history"] == [{"played": 7, "rank": 5}]
+    assert "rank_change" not in attributes  # only one matchday seen so far
+
+    # the next matchday: our team moves up. The history keeps both.
+    coordinator = entry.runtime_data
+    row = next(r for r in coordinator.data.standings if r.team == "TuS Griesheim")
+    await coordinator._record_rank([replace(row, played=8, rank=4)])
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+    attributes = hass.states.get(entity_ids(hass)["table_rank"]).attributes
+    assert attributes["rank_history"] == [
+        {"played": 7, "rank": 5},
+        {"played": 8, "rank": 4},
+    ]
+
+
+async def test_rank_history_survives_a_restart(hass: HomeAssistant, portal) -> None:
+    entry = await setup(hass)
+    assert entry.runtime_data.rank_history == {7: 5}
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.rank_history == {7: 5}
+
+
+async def test_league_week_sensor(hass: HomeAssistant, portal) -> None:
+    await setup(hass)
+    state = hass.states.get(entity_ids(hass)["league_week"])
+    assert state.state == "4"
+    assert state.attributes["week_start"] == "2026-11-30"
+    matches = state.attributes["matches"]
+    assert [m["home"] for m in matches][:2] == ["TG Eberstadt II", "HC VfL Heppenheim"]
+    ours = [m for m in matches if m["ours"]]
+    assert len(ours) == 1 and ours[0]["away"] == "TuS Griesheim" and ours[0]["played"] is False
+    assert all(m["points"] is None for m in matches)
+
+
+async def test_league_calendar_lists_other_teams_too(hass: HomeAssistant, portal) -> None:
+    from homeassistant.util import dt as dt_util
+
+    await setup(hass)
+    entity_id = entity_ids(hass)["league"]
+    state = hass.states.get(entity_id)
+    assert state is not None and state.state in {"on", "off"}
+    assert state.attributes["message"]  # the next match of the league
+    start = dt_util.parse_datetime("2026-12-06T00:00:00+01:00")
+    end = dt_util.parse_datetime("2026-12-07T00:00:00+01:00")
+    component = hass.data["calendar"].get_entity(entity_id)
+    events = await component.async_get_events(hass, start, end)
+    assert sorted(e.summary for e in events) == sorted(
+        [
+            "TG Eberstadt II – TuS Griesheim",
+            "HC VfL Heppenheim – JSGmE Zwingenberg/Alsbach",
+            "JSG Lorsch/Einhausen – SV Erbach",
+            "JSG Groß-Rohrheim/Gernsheim – TG Biblis",
+        ]
+    )
+    # a played match carries its result
+    past = await component.async_get_events(
+        hass,
+        dt_util.parse_datetime("2026-09-01T00:00:00+02:00"),
+        dt_util.parse_datetime("2026-12-01T00:00:00+01:00"),
+    )
+    assert past and any("League points" in (e.description or "") for e in past)

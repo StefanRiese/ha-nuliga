@@ -1,7 +1,14 @@
-from datetime import timedelta
-
 DOMAIN = "nuliga"
-UPDATE_INTERVAL = timedelta(minutes=30)
+# Options. Polling is limited to every 5 minutes: the portal is a public service.
+CONF_SCAN_INTERVAL = "scan_interval"
+CONF_MATCH_DAY_INTERVAL = "match_day_interval"
+DEFAULT_SCAN_MINUTES = 30
+DEFAULT_MATCH_DAY_MINUTES = 10
+MIN_INTERVAL_MINUTES = 5
+MAX_INTERVAL_MINUTES = 180
+
+# A league match has no end time on the schedule page; assume this long for calendars.
+LEAGUE_MATCH_MINUTES = 90
 DEFAULT_PORTAL = "hhv-handball.liga.nu"
 
 CONF_PORTAL = "portal"

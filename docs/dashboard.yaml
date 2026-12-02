@@ -69,6 +69,26 @@ views:
           | {{ r.rank }} | {{ '**' ~ r.team ~ '**' if r.rank == rank else r.team }} | {{ r.played }} | {{ r.won }} | {{ r.drawn }} | {{ r.lost }} | {{ r.points }} |
           {% endfor %}
 
+          {% set change = state_attr(t, 'rank_change') -%}
+          {% if change is not none -%}
+          {{ '▲ up' if change > 0 else '▼ down' if change < 0 else '＝ unchanged' }}{{ (' ' ~ change | abs ~ ' place(s)') if change != 0 else '' }} since the last matchday.
+          {% endif -%}
+          {% if state_attr(t, 'points_to_leader') is not none -%}
+          Points to the leader: {{ state_attr(t, 'points_to_leader') }}
+          {%- if state_attr(t, 'team_above') %}, to {{ state_attr(t, 'team_above') }}: {{ state_attr(t, 'points_to_above') }}{% endif %}
+          {%- if state_attr(t, 'team_below') %}, ahead of {{ state_attr(t, 'team_below') }} by {{ state_attr(t, 'points_to_below') }}{% endif %}.
+          {%- endif %}
+
+      - type: markdown
+        title: League this week
+        content: |
+          {% for m in state_attr('sensor.tus_griesheim_mannliche_jugend_e_league_this_week', 'matches') or [] -%}
+          {% set start = m.start | as_datetime | as_local -%}
+          - {{ start.strftime('%d.%m. %H:%M') }} {{ '**' if m.ours }}{{ m.home }} – {{ m.away }}{{ '**' if m.ours }}{{ ' ' ~ (m.goals or m.points) if m.played }}
+          {% else -%}
+          No matches this week.
+          {% endfor %}
+
       - type: calendar
         title: Matches
         initial_view: listWeek

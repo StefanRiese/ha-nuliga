@@ -1,0 +1,54 @@
+from datetime import datetime
+from pathlib import Path
+
+from nuliga_client import parse_schedule, parse_standings
+from nuliga_client.ics import TZ
+from nuliga_client.logic import league_week, rank_change, standing_gaps
+
+FIX = Path(__file__).parent / "fixtures"
+
+
+def standings():
+    return parse_standings((FIX / "group_page.html").read_text(encoding="utf-8"))
+
+
+def test_gaps_to_leader_above_and_below() -> None:
+    gaps = standing_gaps(standings(), "TuS Griesheim")
+    assert gaps == {
+        "points_to_leader": 6,
+        "team_above": "TG Biblis",
+        "points_to_above": 0,  # level on points with the team above
+        "team_below": "JSG Groß-Rohrheim/Gernsheim",
+        "points_to_below": 1,
+    }
+
+
+def test_gaps_of_leader_and_last_team() -> None:
+    rows = standings()
+    leader = standing_gaps(rows, "JSG Lorsch/Einhausen")
+    assert leader["points_to_leader"] == 0 and "team_above" not in leader
+    last = standing_gaps(rows, "SV Erbach")
+    assert "team_below" not in last and last["team_above"] == "JSGmE Zwingenberg/Alsbach"
+    assert standing_gaps(rows, "unknown") is None
+
+
+def test_rank_change_compares_with_the_last_earlier_matchday() -> None:
+    history = {3: 6, 4: 5, 5: 5}
+    assert rank_change(history, 6, 4) == 1  # up from 5 to 4
+    assert rank_change(history, 6, 7) == -2  # down from 5 to 7
+    assert rank_change(history, 3, 6) is None  # nothing earlier
+    assert rank_change({}, 1, 1) is None
+    assert rank_change({2: 3, 5: 4}, 7, 4) == 0  # skips matchdays that were never seen
+
+
+def test_league_week_holds_all_matches_of_that_week() -> None:
+    results = parse_schedule((FIX / "group_meetings.html").read_text(encoding="utf-8"))
+    week = league_week(results, datetime(2026, 12, 6, 10, tzinfo=TZ))  # a Sunday
+    assert [r.number for r in week] == [25, 28, 27, 26]
+    assert week == sorted(week, key=lambda r: (r.start, r.number))
+    # a week without matches is empty, not an error
+    assert league_week(results, datetime(2026, 12, 21, tzinfo=TZ)) == []
+    assert league_week(results, None) == []
+    # Saturday and Sunday of one weekend belong together
+    saturday = league_week(results, datetime(2026, 11, 14, 12, tzinfo=TZ))
+    assert {r.start.date().isoformat() for r in saturday} == {"2026-11-14", "2026-11-15"}

@@ -27,7 +27,9 @@ First target is handball on the Hessian federation (HHV) portal, starting with *
 - **Last result**: win, draw or loss, with the league points (for example `2:0`) and, once the match report is online, the real score (`22:18`) and half-time score.
 - **Form**: the last five results as `WWLDW`, with the current streak, plus a list of every match of the season with opponent and score for a dashboard.
 - **Previous meeting**: the next-match sensor shows how the first round against that opponent ended.
-- **Table position** with the record, points, goals for and against, and the **whole table** as an attribute for a dashboard card.
+- **Table position** with the record, points, goals for and against, the gap to the leader and to the teams above and below, how many places the team gained or lost since the last matchday, and the **whole table** as an attribute for a dashboard card.
+- **League overview**: a second calendar with every match of the league (other teams too) and a **League this week** sensor with all matches of the current match week, for example the results of your rivals.
+- **Update intervals**: choose how often the portal is asked, and a shorter interval for match days (**Configure** on the integration). The shortest allowed interval is 5 minutes.
 - **Match changes** as a Home Assistant event entity: pick it as a trigger in the automation editor, no YAML needed.
 - **Change events**: `nuliga_match_changed` fires when a match is added, rescheduled or cancelled, or when your team's result appears. Changes are detected on each poll, every 30 minutes.
 - **Blueprints** for a match reminder, result messages and schedule-change alerts, see [below](#blueprints).
@@ -49,7 +51,13 @@ If the league pages cannot be read, the calendar, next match and countdown keep 
 | `sensor.<team>_last_result` | `win`, `draw`, `loss` | `score` (points), `opponent`, `home`, `date`, `scored_points`, `conceded_points`, `walkover`, and when known `goals`, `half_time`, `goals_scored`, `goals_conceded` |
 | `sensor.<team>_form` | last five results, oldest first, e.g. `WWLDW` | `results`, `wins`, `draws`, `losses`, `streak_type`, `streak_length` (these use the last five), `matches` (every played match, oldest first: `outcome`, `opponent`, `home`, `score`, `goals`, `walkover`, `date`) |
 | `event.<team>_match_changes` | time of the last change | `event_type` (`added`, `rescheduled`, `cancelled`, `result`) and the data of the change |
-| `sensor.<team>_table_position` | rank | `played`, `won`, `drawn`, `lost`, `points`, `teams`, `table` (every row), and when all reports are known `goals_for`, `goals_against`, `goal_difference` |
+| `sensor.<team>_table_position` | rank | `played`, `won`, `drawn`, `lost`, `points`, `teams`, `table` (every row), `points_to_leader`, `team_above`, `points_to_above`, `team_below`, `points_to_below`, `rank_history` (rank after each matchday seen), `rank_change` (places gained, negative if lost), and when all reports are known `goals_for`, `goals_against`, `goal_difference` |
+| `calendar.<team>_league_matches` | next unplayed match of the league | every match of the league; played matches show their league points in the description |
+| `sensor.<team>_league_this_week` | number of matches | `week_start`, `matches`: for each `home`, `away`, `start`, `ours`, `played`, `points`, `goals`, `rescheduled` |
+
+### Update intervals
+
+Open **Settings → Devices & services → nuLiga**, choose **Configure** on the team. *Update interval* (default 30 minutes) is used on normal days and *Update interval on match days* (default 10 minutes) on a day with a match, so results show up sooner. The portal is a public service: the shortest interval is 5 minutes, and the shorter of the two values is used on a match day. Changing the values reloads the integration.
 
 ### Event data
 
@@ -67,7 +75,7 @@ Each blueprint lets you pick the action (for example a mobile notification) and 
 
 ### Dashboard
 
-[docs/dashboard.yaml](docs/dashboard.yaml) is a ready-made dashboard view with standard cards only: countdown, match today and table position tiles, the next match with the first-round result, form as coloured dots, the league table with your team in bold, the calendar and a change log. The instructions are at the top of the file; the only thing to change is the entity prefix. It is tested against the real entities, so it stays in step with the integration.
+[docs/dashboard.yaml](docs/dashboard.yaml) is a ready-made dashboard view with standard cards only: countdown, match today and table position tiles, the next match with the first-round result, form as coloured dots, the league table with your team in bold and the gaps to the teams around it, this week's matches in the league, the calendar and a change log. The instructions are at the top of the file; the only thing to change is the entity prefix. It is tested against the real entities, so it stays in step with the integration.
 
 ## Where the data comes from
 
@@ -106,7 +114,8 @@ Only handball portals are supported for now.
 - [x] German and English translations
 - [x] CI with Home Assistant tests, hassfest and HACS validation
 - [x] First release (v0.1.0)
-- [ ] Options: poll interval, include or skip tournament days
+- [x] Options: update interval, shorter on match days
+- [ ] Tournament days
 - [ ] Other sports and federations
 
 ## Development

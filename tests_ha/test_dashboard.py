@@ -32,10 +32,13 @@ async def test_every_entity_in_the_dashboard_exists(hass: HomeAssistant, portal)
     await setup(hass)
     text = DASHBOARD.read_text(encoding="utf-8")
     mentioned = set(re.findall(r"\b(?:sensor|binary_sensor|calendar|event)\.%s_\w+" % PREFIX, text))
-    assert len(mentioned) == 8
+    assert len(mentioned) == 9
     existing = {state.entity_id for state in hass.states.async_all()}
     assert mentioned <= existing, mentioned - existing
-    assert len(entity_ids(hass)) == 8  # nothing the dashboard does not know about is missing
+    # nothing is missing, except the league calendar: a month view of every team is too busy
+    assert {e for e in entity_ids(hass) if e != "league"} == {
+        e for e in entity_ids(hass) if entity_ids(hass)[e] in mentioned
+    }
 
 
 async def test_markdown_cards_render(hass: HomeAssistant, portal) -> None:
@@ -45,7 +48,7 @@ async def test_markdown_cards_render(hass: HomeAssistant, portal) -> None:
         for card in cards()
         if card["type"] == "markdown"
     }
-    assert set(rendered) == {"Next match", "Form", "Table"}
+    assert set(rendered) == {"Next match", "Form", "Table", "League this week"}
 
     assert "Away** against **TG Eberstadt II" in rendered["Next match"]
     assert "Sunday, 06.12. at 10:00" in rendered["Next match"]
@@ -59,10 +62,17 @@ async def test_markdown_cards_render(hass: HomeAssistant, portal) -> None:
 
     lines = rendered["Table"].splitlines()
     assert lines[0].startswith("| # | Team") and lines[1].startswith("|--:|")
-    rows = lines[2:]
+    rows = [line for line in lines[2:] if line.startswith("|")]
     assert len(rows) == 8
+    assert "Points to the leader: 6, to TG Biblis: 0, ahead of JSG Groß-Rohrheim" in rendered["Table"]
+    assert "since the last matchday" not in rendered["Table"]  # only one matchday seen
     assert "**TuS Griesheim**" in rows[4] and rows[4].startswith("| 5 |")  # only our row is bold
     assert sum("**" in row for row in rows) == 1
+
+    week = [line for line in rendered["League this week"].splitlines() if line.startswith("- ")]
+    assert len(week) == 4
+    assert week[0] == "- 06.12. 10:00 **TG Eberstadt II – TuS Griesheim**"
+    assert sum("**" in line for line in week) == 1  # only our match is bold
 
 
 async def test_next_match_card_shows_the_first_round(hass: HomeAssistant, portal, freezer) -> None:

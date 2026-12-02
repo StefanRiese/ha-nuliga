@@ -153,3 +153,6 @@ async def test_match_reminder(hass: HomeAssistant, tmp_path, freezer) -> None:
     hass.states.async_set(sensor, "2026-12-06T09:00:00+00:00", {**attributes, "tick": 2})
     await hass.async_block_till_done()
     assert len(seen) == 1  # fires once, not on every update
+
+    # newer Home Assistant versions fail a test that leaves a template trigger running
+    await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)

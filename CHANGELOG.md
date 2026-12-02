@@ -6,6 +6,12 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+### Changed
+- Requires Home Assistant 2026.3 or newer, the first version that shows icons shipped inside a custom integration. Tests now run against the latest Home Assistant, including a check that the icon and logo are served.
+
+### Added
+- High-resolution (`@2x`) versions of the logo and the dark icon and logo.
+
 ## [0.1.0] - 2026-12-02
 
 First release. Handball portals only; tested with the Hessian handball federation (HHV).

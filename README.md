@@ -9,7 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/StefanRiese/ha-nuliga?include_prereleases&sort=semver)](https://github.com/StefanRiese/ha-nuliga/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![HACS: Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
-[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.1%2B-18bcf2.svg)](https://www.home-assistant.io)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.3%2B-18bcf2.svg)](https://www.home-assistant.io)
 [![Status: early release](https://img.shields.io/badge/status-early%20release-orange.svg)](CHANGELOG.md)
 [![Sport: Handball](https://img.shields.io/badge/sport-handball-0f766e.svg)](docs/DATA_SOURCES.md)
 
@@ -17,7 +17,7 @@ Your team's next match, latest result and league table from [nuLiga](https://www
 
 First target is handball on the Hessian federation (HHV) portal, starting with **TuS Griesheim, male E-Jugend**. Other nuLiga federations and sports run the same software and should follow.
 
-> **Early release.** Tested against Home Assistant 2026.2 and real nuLiga pages, but not yet by many users: please report problems in the [issues](https://github.com/StefanRiese/ha-nuliga/issues). Unofficial project, not affiliated with nuLiga.
+> **Early release.** Tested against Home Assistant 2026.10 and real nuLiga pages, but not yet by many users: please report problems in the [issues](https://github.com/StefanRiese/ha-nuliga/issues). Unofficial project, not affiliated with nuLiga.
 
 ## Features
 
@@ -73,6 +73,8 @@ The real score comes from the match report. Only its result line is read: the re
 ## Installation
 
 Install it through HACS as a custom repository:
+
+Requires Home Assistant 2026.3 or newer: that is the first version that shows icons shipped inside a custom integration.
 
 1. In HACS, open **Custom repositories**, add `https://github.com/StefanRiese/ha-nuliga` and choose **Integration**.
 2. Download **nuLiga** and restart Home Assistant.

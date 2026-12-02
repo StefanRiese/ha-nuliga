@@ -37,7 +37,9 @@ async def test_brand_image_is_served(hass: HomeAssistant, hass_client, name: str
     response = await client.get(f"/api/brands/integration/nuliga/{name}")
     assert response.status == 200, name
     assert response.content_type == "image/png"
-    assert await response.read() == (BRAND / name).read_bytes()
+    # the dark icon is the same as the light one, so it is not shipped: HA falls back to it
+    shipped = BRAND / name if (BRAND / name).exists() else BRAND / name.replace("dark_", "")
+    assert await response.read() == shipped.read_bytes()
 
 
 def test_brand_image_sizes_follow_the_documentation() -> None:

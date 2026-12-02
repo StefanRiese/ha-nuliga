@@ -6,6 +6,11 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-02
+
+### Fixed
+- Removed two duplicate icon files that the newest Home Assistant validation (hassfest) rejects. The icon looks the same: Home Assistant uses the normal icon for dark mode too.
+
 ## [0.2.2] - 2026-12-02
 
 ### Changed

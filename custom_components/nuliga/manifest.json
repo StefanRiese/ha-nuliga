@@ -8,5 +8,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/StefanRiese/ha-nuliga/issues",
   "requirements": ["beautifulsoup4>=4.13.3,<5", "icalendar>=6.3.1,<8"],
-  "version": "0.2.2"
+  "version": "0.2.3"
 }

@@ -1,11 +1,13 @@
 # ha-nuliga
 
+[![CI](https://github.com/StefanRiese/ha-nuliga/actions/workflows/ci.yml/badge.svg)](https://github.com/StefanRiese/ha-nuliga/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/StefanRiese/ha-nuliga?include_prereleases&sort=semver)](https://github.com/StefanRiese/ha-nuliga/releases)
+[![Release workflow](https://github.com/StefanRiese/ha-nuliga/actions/workflows/release.yml/badge.svg)](https://github.com/StefanRiese/ha-nuliga/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![HACS: Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.1%2B-18bcf2.svg)](https://www.home-assistant.io)
 [![Status: pre-release](https://img.shields.io/badge/status-pre--release-orange.svg)](CHANGELOG.md)
 [![Sport: Handball](https://img.shields.io/badge/sport-handball-0f766e.svg)](docs/DATA_SOURCES.md)
-[![Tests](https://img.shields.io/badge/tests-pytest-blue.svg)](tests)
 
 Your team's next match, latest result and league table from [nuLiga](https://www.nuliga.de) in Home Assistant. No login and no account needed: the integration only reads public league pages and the team's official calendar feed.
 
@@ -59,7 +61,7 @@ python -m venv .venv
 
 The client in `custom_components/nuliga/client` has no Home Assistant imports and is tested with real, trimmed public pages in `tests/fixtures`. Fixtures must not contain personal data.
 
-Releases are described in the [changelog](CHANGELOG.md). To print the notes for a version:
+Releases are described in the [changelog](CHANGELOG.md). Pushing a tag such as `v0.1.0` runs the release workflow: it checks the tag against `manifest.json`, runs the tests and publishes a GitHub release with that version's changelog section as notes (pre-release for `0.x`). To print the notes for a version:
 
 ```
 python scripts/release_notes.py 0.1.0

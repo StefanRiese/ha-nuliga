@@ -7,6 +7,7 @@ The section of a version is used as the release notes for that version. Write en
 ## [Unreleased]
 
 ### Added
+- GitHub Actions: tests on every push and pull request, and a release workflow that publishes the changelog section as release notes.
 - Data client for nuLiga handball portals, without any Home Assistant dependency.
 - Parser for the team calendar feed (iCal): matches with teams, hall, address, match number and cancellation status.
 - Parser for the league schedule page: results as league points, matches carried over from earlier dates, and rescheduled matches.

@@ -10,14 +10,14 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![HACS: Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.1%2B-18bcf2.svg)](https://www.home-assistant.io)
-[![Status: pre-release](https://img.shields.io/badge/status-pre--release-orange.svg)](CHANGELOG.md)
+[![Status: early release](https://img.shields.io/badge/status-early%20release-orange.svg)](CHANGELOG.md)
 [![Sport: Handball](https://img.shields.io/badge/sport-handball-0f766e.svg)](docs/DATA_SOURCES.md)
 
 Your team's next match, latest result and league table from [nuLiga](https://www.nuliga.de) in Home Assistant. No login and no account needed: the integration only reads public league pages and the team's official calendar feed.
 
 First target is handball on the Hessian federation (HHV) portal, starting with **TuS Griesheim, male E-Jugend**. Other nuLiga federations and sports run the same software and should follow.
 
-> **Pre-release.** The data client works and is tested against real pages. The integration works and is tested against Home Assistant 2026.2, but has not had a release yet, see the [roadmap](#roadmap). Unofficial project, not affiliated with nuLiga.
+> **Early release.** Tested against Home Assistant 2026.2 and real nuLiga pages, but not yet by many users: please report problems in the [issues](https://github.com/StefanRiese/ha-nuliga/issues). Unofficial project, not affiliated with nuLiga.
 
 ## Features
 
@@ -72,7 +72,7 @@ The real score comes from the match report. Only its result line is read: the re
 
 ## Installation
 
-There is no release yet, so install the current version from the repository:
+Install it through HACS as a custom repository:
 
 1. In HACS, open **Custom repositories**, add `https://github.com/StefanRiese/ha-nuliga` and choose **Integration**.
 2. Download **nuLiga** and restart Home Assistant.
@@ -93,7 +93,7 @@ Only handball portals are supported for now.
 - [x] Blueprints: reminder, results, schedule changes
 - [x] German and English translations
 - [x] CI with Home Assistant tests, hassfest and HACS validation
-- [ ] First release
+- [x] First release (v0.1.0)
 - [ ] Options: poll interval, include or skip tournament days
 - [ ] Other sports and federations
 

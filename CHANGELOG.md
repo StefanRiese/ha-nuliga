@@ -6,31 +6,26 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-02
+
+First release. Handball portals only; tested with the Hessian handball federation (HHV).
+
 ### Added
-- Club search by name in the setup: type a part of the club name instead of looking up the club number. If several clubs match, you choose from a list. The club number still works.
-- Season rollover: a **Reconfigure** option points a team at its new league without losing entities or history, and a repair notice appears when the season is over (no upcoming match and the last one more than three weeks ago).
-- Real score and half-time score on the last-result sensor, and goals for, goals against and goal difference on the table sensor. They come from the result line of the match report only; referee, timekeeper and scorer data is never read. Each match is read once, a few per refresh, and stored so a restart needs no new requests.
+- Home Assistant integration for nuLiga league data, set up in the UI: enter the portal and your club, then pick the team. Type part of the club name, or enter the club number. German and English.
+- Calendar with every match of the team, and a **Next match** sensor with opponent, home or away, hall and address.
+- **Countdown** (minutes to the next match) and **Match today**, updated every minute without new requests.
+- **Last result** (win, draw or loss) with the league points. Once the match report is online, it also shows the real score and half-time score.
+- **Table position** with the record, points, goals for, goals against and goal difference, and the whole league table as an attribute for a dashboard card.
+- `nuliga_match_changed` event when a match is added, rescheduled or cancelled, or when your team's result appears. It includes opponent, home or away and, for results, the outcome and score.
 - Three automation blueprints: match reminder, result notification and schedule change notification.
-- Countdown sensor (minutes to the next match) and a "Match today" binary sensor, both updated every minute without new requests.
-- The table sensor now carries the whole league table as an attribute.
-- Change events now include `opponent` and `team_is_home`, and result events include `outcome`, `goals` and `half_time` when known.
-- Home Assistant integration: calendar of all matches, next match, last result and table position per team.
-- Setup in the UI: enter the portal and club number, then pick the team. German and English translations.
-- `nuliga_match_changed` event when a match is added, rescheduled or cancelled, or a result appears.
-- The calendar keeps working when the league pages cannot be read; only the result and table sensors become unavailable.
-- Tests against Home Assistant, plus hassfest and HACS validation in CI.
-- Logo and icon (light and dark) for Home Assistant, shipped in the integration's `brand` folder.
-- GitHub Actions: tests on every push and pull request, and a release workflow that publishes the changelog section as release notes.
-- Data client for nuLiga handball portals, without any Home Assistant dependency.
-- Parser for the team calendar feed (iCal): matches with teams, hall, address, match number and cancellation status.
-- Parser for the league schedule page: results as league points, matches carried over from earlier dates, and rescheduled matches.
-- Parser for the standings table.
-- Tests using real, trimmed public pages from the HHV portal.
-- Documentation of the public data sources and their quirks in `docs/DATA_SOURCES.md`.
-- First supported team: TuS Griesheim, male E-Jugend (Bezirksklasse-Süd, season 2026/27).
+- **Reconfigure** to point a team at its new league when the season changes, keeping entities and history, and a repair notice when the season is over.
+- Logo and icon, light and dark.
 
 ### Notes
-- Handball portals only. Install through a HACS custom repository until the first release.
-- Goals appear shortly after a result, once the match report is online. If it is not there yet, the next poll picks it up.
+- Only the result line of a match report is read, never referees, timekeepers or scorers. Each match is read once and the score is stored, so a restart needs no new requests.
+- Goals appear shortly after a result, once the match report is online. If it is not there yet, the next poll (every 30 minutes) picks it up.
+- If the league pages cannot be read, the calendar, next match and countdown keep working; only the result and table sensors become unavailable.
+- Other sports and federations, and options for the poll interval, are planned.
 
-[Unreleased]: https://github.com/StefanRiese/ha-nuliga/compare/HEAD
+[Unreleased]: https://github.com/StefanRiese/ha-nuliga/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/StefanRiese/ha-nuliga/releases/tag/v0.1.0

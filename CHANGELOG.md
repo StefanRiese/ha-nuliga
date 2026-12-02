@@ -19,4 +19,4 @@ The section of a version is used as the release notes for that version. Write en
 - Not installable yet. There is no Home Assistant integration in this version, only the data client.
 - Goals are not available because they exist only in match reports, which list referees by name.
 
-[Unreleased]: https://github.com/OWNER/ha-nuliga/compare/HEAD
+[Unreleased]: https://github.com/StefanRiese/ha-nuliga/compare/HEAD

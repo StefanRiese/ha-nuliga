@@ -23,7 +23,9 @@ from .client.logic import (
     is_match_today,
     outcome,
     season_ended,
+    standing_gaps,
     standing_of,
+    table_change,
 )
 from .const import (
     CONF_CHAMPIONSHIP,
@@ -208,17 +210,15 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
         ir.async_delete_issue(self.hass, DOMAIN, _issue_id(self.config_entry))
 
     def _fire_changes(self, new: TeamData) -> None:
+        team = self.config_entry.data[CONF_TEAM_NAME]
         changes = detect_changes(
             self.data.meetings,
             new.meetings,
             self.data.results or [],
             new.results if new.results is not None else (self.data.results or []),
             dt_util.now(),
-            self.config_entry.data[CONF_TEAM_NAME],
+            team,
         )
-        if not changes:
-            return
-        team = self.config_entry.data[CONF_TEAM_NAME]
         by_number = {r.number: r for r in (new.results or [])}
         for change in changes:
             is_home = change["home"] == team
@@ -231,6 +231,13 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
                     change["goals"] = f"{goals.home}:{goals.away}"
                     if goals.half_home is not None:
                         change["half_time"] = f"{goals.half_home}:{goals.half_away}"
+        table = table_change(self.data.standings, new.standings, team)
+        if table is not None:
+            gaps = standing_gaps(new.standings or [], team) or {}
+            table["team_above"] = gaps.get("team_above", "")
+            changes.append(table)
+        if not changes:
+            return
         self.last_change = dt_util.utcnow()
         self.changes = changes[-10:]
         for change in changes:

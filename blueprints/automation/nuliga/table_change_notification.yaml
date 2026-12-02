@@ -1,0 +1,74 @@
+blueprint:
+  name: nuLiga table change notification
+  description: >-
+    Runs an action when your team's place in the league table changes, and
+    optionally when its points change, for example "Up to place 4 (from 5),
+    8:8 points". The same change is also available as the event type "Table
+    changed" of the "Match changes" entity.
+  domain: automation
+  source_url: https://github.com/StefanRiese/ha-nuliga/blob/master/blueprints/automation/nuliga/table_change_notification.yaml
+  input:
+    team:
+      name: Team
+      selector:
+        config_entry:
+          integration: nuliga
+    notify_on:
+      name: Notify when
+      default: rank_or_points
+      selector:
+        select:
+          options:
+            - label: The place changes
+              value: rank
+            - label: The place or the points change
+              value: rank_or_points
+    notify:
+      name: Notification
+      description: >-
+        What to do. The variables `rank`, `previous_rank`, `places` (places
+        gained, negative if lost, 0 if only the points changed), `points`,
+        `previous_points` (league points, for example `12:2`), `played`,
+        `team_above` and `text` (a ready-made sentence) are available in
+        templates.
+      selector:
+        action: {}
+
+mode: queued
+max: 5
+
+trigger_variables:
+  team_entry: !input team
+  only_rank: !input notify_on
+
+triggers:
+  - trigger: event
+    event_type: nuliga_match_changed
+    event_data:
+      change: table
+
+conditions:
+  - condition: template
+    value_template: "{{ trigger.event.data.entry_id == team_entry }}"
+  - condition: template
+    value_template: "{{ only_rank == 'rank_or_points' or trigger.event.data.places != 0 }}"
+
+actions:
+  - variables:
+      rank: "{{ trigger.event.data.rank }}"
+      previous_rank: "{{ trigger.event.data.previous_rank }}"
+      places: "{{ trigger.event.data.places }}"
+      points: "{{ trigger.event.data.points }}"
+      previous_points: "{{ trigger.event.data.previous_points }}"
+      played: "{{ trigger.event.data.played }}"
+      team_above: "{{ trigger.event.data.team_above | default('') }}"
+      text: >-
+        {% set d = trigger.event.data -%}
+        {% if d.places > 0 -%}
+        Up to place {{ d.rank }} (from {{ d.previous_rank }}),
+        {%- elif d.places < 0 -%}
+        Down to place {{ d.rank }} (from {{ d.previous_rank }}),
+        {%- else -%}
+        Still place {{ d.rank }},
+        {%- endif %} {{ d.points }} points.
+  - sequence: !input notify

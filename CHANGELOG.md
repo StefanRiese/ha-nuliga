@@ -6,6 +6,12 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-02
+
+### Added
+- **Table changed**: when your team's place in the table or its points change, the integration fires a new change of the type `table`. It is the event type "Table changed" of the **Match changes** entity (pick it as a trigger in the automation editor, no YAML needed) and a `nuliga_match_changed` event with `rank`, `previous_rank`, `places`, `points`, `previous_points`, `played` and `team_above`. Other teams' results that do not move your team are ignored.
+- **Table change** blueprint: runs your action with a ready-made sentence such as "Up to place 4 (from 5), 8:8 points", on a change of place or of place and points.
+
 ## [0.3.1] - 2026-12-02
 
 ### Added

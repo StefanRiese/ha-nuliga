@@ -27,4 +27,4 @@ CONF_TEAM_LABEL = "team_label"
 MAX_REPORTS_PER_REFRESH = 8
 
 SIGNAL_CHANGE = f"{DOMAIN}_change_{{}}"  # formatted with the config entry id
-CHANGE_TYPES = ["added", "rescheduled", "cancelled", "result"]
+CHANGE_TYPES = ["added", "rescheduled", "cancelled", "result", "table"]

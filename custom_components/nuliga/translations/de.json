@@ -98,7 +98,8 @@
               "added": "Spiel hinzugefügt",
               "rescheduled": "Spiel verlegt",
               "cancelled": "Spiel abgesagt",
-              "result": "Ergebnis"
+              "result": "Ergebnis",
+              "table": "Tabelle geändert"
             }
           }
         }

@@ -98,7 +98,8 @@
               "added": "Match added",
               "rescheduled": "Match rescheduled",
               "cancelled": "Match cancelled",
-              "result": "Result"
+              "result": "Result",
+              "table": "Table changed"
             }
           }
         }

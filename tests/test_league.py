@@ -3,7 +3,9 @@ from pathlib import Path
 
 from nuliga_client import parse_schedule, parse_standings
 from nuliga_client.ics import TZ
-from nuliga_client.logic import league_week, rank_change, standing_gaps
+from dataclasses import replace
+
+from nuliga_client.logic import league_week, rank_change, standing_gaps, table_change
 
 FIX = Path(__file__).parent / "fixtures"
 
@@ -52,3 +54,22 @@ def test_league_week_holds_all_matches_of_that_week() -> None:
     # Saturday and Sunday of one weekend belong together
     saturday = league_week(results, datetime(2026, 11, 14, 12, tzinfo=TZ))
     assert {r.start.date().isoformat() for r in saturday} == {"2026-11-14", "2026-11-15"}
+
+
+def test_table_change_reports_place_and_points() -> None:
+    old = standings()
+    assert table_change(old, old, "TuS Griesheim") is None
+    new = [replace(r, points_for=r.points_for + 2) if r.team == "SV Erbach" else r for r in old]
+    assert table_change(old, new, "TuS Griesheim") is None  # not our place or points
+    up = [
+        replace(r, points_for=8, rank=4) if r.team == "TuS Griesheim"
+        else replace(r, rank=5) if r.team == "TG Biblis" else r
+        for r in old
+    ]
+    change = table_change(old, up, "TuS Griesheim")
+    assert change["places"] == 1 and change["rank"] == 4 and change["previous_rank"] == 5
+    assert change["points"].startswith("8:") and change["previous_points"].startswith("6:")
+    points_only = [replace(r, points_for=8) if r.team == "TuS Griesheim" else r for r in old]
+    assert table_change(old, points_only, "TuS Griesheim")["places"] == 0
+    assert table_change(None, old, "TuS Griesheim") is None
+    assert table_change(old, old, "unknown team") is None

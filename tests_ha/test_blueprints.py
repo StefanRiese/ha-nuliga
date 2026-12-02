@@ -302,3 +302,66 @@ async def test_leave_for_match_follows_a_rescheduled_match(
     await tick(hass, freezer, "2026-12-06 09:50:30+01:00")  # 11:00 - 30 - 40 min
     assert len(seen) == 1 and "Leave at 09:50" in seen[0]["text"]
     await stop(hass)
+
+
+# --- table changes -------------------------------------------------------------------
+
+
+def table_event(entry_id: str, **change) -> dict:
+    return {
+        "entry_id": entry_id,
+        "change": "table",
+        "rank": 4,
+        "previous_rank": 5,
+        "places": 1,
+        "points": "8:8",
+        "previous_points": "6:8",
+        "played": 8,
+        "team_above": "TG Biblis",
+        **change,
+    }
+
+
+async def test_table_change_notification(hass: HomeAssistant, portal, tmp_path) -> None:
+    entry = await setup(hass)
+    install(hass, tmp_path)
+    seen = collect(hass)
+    await use(hass, "table_change_notification.yaml", {"team": entry.entry_id})
+
+    hass.bus.async_fire(EVENT_MATCH_CHANGED, table_event(entry.entry_id))
+    hass.bus.async_fire(EVENT_MATCH_CHANGED, table_event("other"))  # another team
+    hass.bus.async_fire(
+        EVENT_MATCH_CHANGED, table_event(entry.entry_id, change="result")  # not the table
+    )
+    # same place, more points: reported by default
+    hass.bus.async_fire(
+        EVENT_MATCH_CHANGED,
+        table_event(entry.entry_id, rank=4, previous_rank=4, places=0, points="10:8"),
+    )
+    hass.bus.async_fire(
+        EVENT_MATCH_CHANGED,
+        table_event(entry.entry_id, rank=6, previous_rank=4, places=-2, points="10:8"),
+    )
+    await hass.async_block_till_done()
+    assert [" ".join(s["text"].split()) for s in seen] == [
+        "Up to place 4 (from 5), 8:8 points.",
+        "Still place 4, 10:8 points.",
+        "Down to place 6 (from 4), 10:8 points.",
+    ]
+
+
+async def test_table_change_only_when_the_place_changes(
+    hass: HomeAssistant, portal, tmp_path
+) -> None:
+    entry = await setup(hass)
+    install(hass, tmp_path)
+    seen = collect(hass)
+    await use(
+        hass, "table_change_notification.yaml", {"team": entry.entry_id, "notify_on": "rank"}
+    )
+    hass.bus.async_fire(
+        EVENT_MATCH_CHANGED, table_event(entry.entry_id, rank=5, previous_rank=5, places=0)
+    )
+    hass.bus.async_fire(EVENT_MATCH_CHANGED, table_event(entry.entry_id))
+    await hass.async_block_till_done()
+    assert len(seen) == 1 and "Up to place 4" in seen[0]["text"]

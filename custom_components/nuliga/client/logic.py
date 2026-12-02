@@ -226,3 +226,28 @@ def league_week(
 
 def league_match_end(result: Result, minutes: int) -> datetime:
     return result.start + timedelta(minutes=minutes)
+
+
+def table_change(
+    old: list[StandingsRow] | None, new: list[StandingsRow] | None, team: str
+) -> dict | None:
+    """The team's place or points changed between two readings of the table."""
+    before = standing_of(old or [], team)
+    after = standing_of(new or [], team)
+    if before is None or after is None:
+        return None
+    if (before.rank, before.points_for, before.points_against) == (
+        after.rank,
+        after.points_for,
+        after.points_against,
+    ):
+        return None
+    return {
+        "change": "table",
+        "rank": after.rank,
+        "previous_rank": before.rank,
+        "places": before.rank - after.rank,  # positive: climbed
+        "points": f"{after.points_for}:{after.points_against}",
+        "previous_points": f"{before.points_for}:{before.points_against}",
+        "played": after.played,
+    }

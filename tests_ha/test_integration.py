@@ -311,6 +311,42 @@ async def test_new_result_fires_event(hass: HomeAssistant, portal) -> None:
     assert events[0].data["entry_id"] == entry.entry_id
 
 
+async def test_table_change_fires_event(hass: HomeAssistant, portal) -> None:
+    entry = await setup(hass)
+    coordinator = entry.runtime_data
+    events = []
+    hass.bus.async_listen(EVENT_MATCH_CHANGED, events.append)
+    rows = list(coordinator.data.standings)
+
+    # another team's points change: our place and points stay the same, so no event
+    other = next(i for i, r in enumerate(rows) if r.team == "SV Erbach")
+    rows[other] = replace(rows[other], points_for=rows[other].points_for + 2)
+    with patch.object(coordinator.api, "standings", return_value=rows):
+        await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert events == []
+
+    # we win: two points, and we pass TG Biblis
+    rows = list(rows)  # the coordinator holds the previous list: do not change it in place
+    mine = next(i for i, r in enumerate(rows) if r.team == "TuS Griesheim")
+    biblis = next(i for i, r in enumerate(rows) if r.team == "TG Biblis")
+    rows[mine] = replace(rows[mine], points_for=8, played=8, won=4, rank=4)
+    rows[biblis] = replace(rows[biblis], rank=5)
+    rows.sort(key=lambda r: r.rank)
+    with patch.object(coordinator.api, "standings", return_value=rows):
+        await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert [e.data["change"] for e in events] == ["table"]
+    data = events[0].data
+    assert (data["rank"], data["previous_rank"], data["places"]) == (4, 5, 1)
+    assert data["points"] == "8:8" and data["previous_points"] == "6:8"
+    assert data["played"] == 8 and data["team_above"] == "TG Eberstadt II"
+    assert data["entry_id"] == entry.entry_id
+
+    state = hass.states.get(entity_ids(hass)["match_change"])
+    assert state.attributes["event_type"] == "table" and state.attributes["places"] == 1
+
+
 # --- form, previous meeting, event entity --------------------------------------------
 
 
@@ -374,7 +410,7 @@ async def test_event_entity_reports_changes(hass: HomeAssistant, portal) -> None
     assert state.attributes["event_type"] == "result"
     assert state.attributes["outcome"] == "loss"
     assert state.attributes["opponent"] == results[ours].away
-    assert state.attributes["event_types"] == ["added", "rescheduled", "cancelled", "result"]
+    assert state.attributes["event_types"] == ["added", "rescheduled", "cancelled", "result", "table"]
     assert "change" not in state.attributes and "entry_id" not in state.attributes
 
 

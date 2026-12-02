@@ -31,8 +31,8 @@ First target is handball on the Hessian federation (HHV) portal, starting with *
 - **League overview**: a second calendar with every match of the league (other teams too) and a **League this week** sensor with all matches of the current match week, for example the results of your rivals.
 - **Update intervals**: choose how often the portal is asked, and a shorter interval for match days (**Configure** on the integration). The shortest allowed interval is 5 minutes.
 - **Match changes** as a Home Assistant event entity: pick it as a trigger in the automation editor, no YAML needed.
-- **Change events**: `nuliga_match_changed` fires when a match is added, rescheduled or cancelled, or when your team's result appears. Changes are detected on each poll, every 30 minutes.
-- **Blueprints** for a match reminder, result messages, schedule-change alerts and a "time to leave" alert that uses the drive time to the hall, see [below](#blueprints).
+- **Change events**: `nuliga_match_changed` fires when a match is added, rescheduled or cancelled, when your team's result appears, or when your team's place or points in the table change. Changes are detected on each poll, every 30 minutes.
+- **Blueprints** for a match reminder, result messages, schedule-change alerts, table-change alerts and a "time to leave" alert that uses the drive time to the hall, see [below](#blueprints).
 - **New season**: when the season is over, a repair notice reminds you to use **Reconfigure** to point the team at its new league. Entities and history stay.
 - **Several teams**: add the integration once per team.
 
@@ -50,7 +50,7 @@ If the league pages cannot be read, the calendar, next match and countdown keep 
 | `binary_sensor.<team>_match_today` | on from midnight of the match day until it ends | `start`, `opponent`, `home`, `venue` |
 | `sensor.<team>_last_result` | `win`, `draw`, `loss` | `score` (points), `opponent`, `home`, `date`, `scored_points`, `conceded_points`, `walkover`, and when known `goals`, `half_time`, `goals_scored`, `goals_conceded` |
 | `sensor.<team>_form` | last five results, oldest first, e.g. `WWLDW` | `results`, `wins`, `draws`, `losses`, `streak_type`, `streak_length` (these use the last five), `matches` (every played match, oldest first: `outcome`, `opponent`, `home`, `score`, `goals`, `walkover`, `date`) |
-| `event.<team>_match_changes` | time of the last change | `event_type` (`added`, `rescheduled`, `cancelled`, `result`) and the data of the change |
+| `event.<team>_match_changes` | time of the last change | `event_type` (`added`, `rescheduled`, `cancelled`, `result`, `table`) and the data of the change |
 | `sensor.<team>_table_position` | rank | `played`, `won`, `drawn`, `lost`, `points`, `teams`, `table` (every row), `points_to_leader`, `team_above`, `points_to_above`, `team_below`, `points_to_below`, `rank_history` (rank after each matchday seen), `rank_change` (places gained, negative if lost), and when all reports are known `goals_for`, `goals_against`, `goal_difference` |
 | `calendar.<team>_league_matches` | next unplayed match of the league | every match of the league; played matches show their league points in the description |
 | `sensor.<team>_league_this_week` | number of matches | `week_start`, `matches`: for each `home`, `away`, `start`, `ours`, `played`, `points`, `goals`, `rescheduled` |
@@ -61,7 +61,7 @@ Open **Settings → Devices & services → nuLiga**, choose **Configure** on the
 
 ### Event data
 
-`nuliga_match_changed` carries `entry_id`, `change` (`added`, `rescheduled`, `cancelled` or `result`), `number`, `home`, `away`, `opponent` and `team_is_home`. Rescheduled matches add `start` and `previous_start`, results add `score`, `outcome` and, if the report is online, `goals` and `half_time`. Results of other teams in the league do not fire events. The event entity carries the same data. The blueprints use the bus event, which keeps working.
+`nuliga_match_changed` carries `entry_id`, `change` (`added`, `rescheduled`, `cancelled`, `result` or `table`), `number`, `home`, `away`, `opponent` and `team_is_home`. Rescheduled matches add `start` and `previous_start`, results add `score`, `outcome` and, if the report is online, `goals` and `half_time`. A table change adds `rank`, `previous_rank`, `places` (positive if the team climbed, 0 if only the points changed), `points`, `previous_points`, `played` and `team_above`. Results of other teams in the league do not fire events, and neither do table changes that leave your team's place and points as they are. The event entity carries the same data. The blueprints use the bus event, which keeps working.
 
 ### Blueprints
 
@@ -70,6 +70,7 @@ Open **Settings → Devices & services → nuLiga**, choose **Configure** on the
 | Match reminder | Runs your action a set time before the next match | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FStefanRiese%2Fha-nuliga%2Fblob%2Fmaster%2Fblueprints%2Fautomation%2Fnuliga%2Fmatch_reminder.yaml) |
 | Result notification | Runs your action when a result appears, for example "Win 22:18 against TG Biblis" | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FStefanRiese%2Fha-nuliga%2Fblob%2Fmaster%2Fblueprints%2Fautomation%2Fnuliga%2Fresult_notification.yaml) |
 | Schedule change | Runs your action when a match is added, rescheduled or cancelled | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FStefanRiese%2Fha-nuliga%2Fblob%2Fmaster%2Fblueprints%2Fautomation%2Fnuliga%2Fschedule_change_notification.yaml) |
+| Table change | Runs your action when your team's place in the table changes, or its points: "Up to place 4 (from 5), 8:8 points" | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FStefanRiese%2Fha-nuliga%2Fblob%2Fmaster%2Fblueprints%2Fautomation%2Fnuliga%2Ftable_change_notification.yaml) |
 | Time to leave | Asks Google Maps how long the drive to the hall takes and runs your action at the time you have to leave, for example "Leave at 08:50, the drive takes about 40 minutes". Needs the Google Maps Travel Time integration for its API key. Away matches only by default | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FStefanRiese%2Fha-nuliga%2Fblob%2Fmaster%2Fblueprints%2Fautomation%2Fnuliga%2Fleave_for_match.yaml) |
 
 Each blueprint lets you pick the action (for example a mobile notification) and gives it variables such as `text`, `opponent` and `home`; the blueprint's description lists them.

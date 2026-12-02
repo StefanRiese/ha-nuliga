@@ -45,15 +45,17 @@ async def test_markdown_cards_render(hass: HomeAssistant, portal) -> None:
         for card in cards()
         if card["type"] == "markdown"
     }
-    assert set(rendered) == {"Next match", "Form and last result", "Table"}
+    assert set(rendered) == {"Next match", "Form", "Table"}
 
     assert "Away** against **TG Eberstadt II" in rendered["Next match"]
     assert "Sunday, 06.12. at 10:00" in rendered["Next match"]
     assert "Hirtengrundhalle Eberstadt" in rendered["Next match"]
 
-    form = rendered["Form and last result"]
-    assert set(form.splitlines()[0]) <= set("🟢🟡🔴") and form.splitlines()[0]
-    assert "Last match:" in form and "against" in form
+    form = rendered["Form"]
+    lines = [line for line in form.splitlines() if line.strip()]
+    assert lines and all(line[0] in "🟢🟡🔴" for line in lines)
+    assert all(" vs " in line or " @ " in line for line in lines)
+    assert all(":" in line.split("**")[1] for line in lines)  # the score in bold
 
     lines = rendered["Table"].splitlines()
     assert lines[0].startswith("| # | Team") and lines[1].startswith("|--:|")

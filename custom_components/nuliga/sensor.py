@@ -8,6 +8,7 @@ from homeassistant.util import dt as dt_util
 
 from .client.logic import (
     form,
+    form_results,
     goal_totals,
     goals_of,
     last_result,
@@ -191,7 +192,29 @@ class FormSensor(_Base):
         if not outcomes:
             return None
         kind, length = streak(outcomes)
+        data = self.coordinator.data
+        matches = []
+        for result in form_results(data.results or [], self.team):
+            home = result.home == self.team
+            pair = goals_of(result, data.goals, self.team)
+            scored, conceded = pair or (
+                (result.home_points, result.away_points)
+                if home
+                else (result.away_points, result.home_points)
+            )
+            matches.append(
+                {
+                    "outcome": outcome(result, self.team),
+                    "opponent": result.away if home else result.home,
+                    "home": home,
+                    "score": f"{scored}:{conceded}",
+                    "goals": pair is not None,
+                    "walkover": result.walkover,
+                    "date": result.start.isoformat() if result.start else None,
+                }
+            )
         return {
+            "matches": matches,
             "results": outcomes,
             "wins": outcomes.count("win"),
             "draws": outcomes.count("draw"),

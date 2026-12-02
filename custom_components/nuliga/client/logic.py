@@ -150,13 +150,18 @@ def minutes_until(meeting: Meeting, now: datetime) -> int:
     return max(0, int(seconds // 60))
 
 
-def form(results: list[Result], team: str, count: int = 5) -> list[str]:
-    """Outcomes of the last ``count`` played matches of ``team``, oldest first."""
+def form_results(results: list[Result], team: str, count: int = 5) -> list[Result]:
+    """The last ``count`` played matches of ``team``, oldest first."""
     played = sorted(
         (r for r in results if r.played and r.start is not None and team in (r.home, r.away)),
         key=lambda r: r.start,
     )
-    return [outcome(r, team) for r in played][-count:]
+    return played[-count:]
+
+
+def form(results: list[Result], team: str, count: int = 5) -> list[str]:
+    """Outcomes of the last ``count`` played matches of ``team``, oldest first."""
+    return [outcome(r, team) for r in form_results(results, team, count)]
 
 
 def streak(outcomes: list[str]) -> tuple[str | None, int]:

@@ -322,6 +322,9 @@ async def test_form_sensor(hass: HomeAssistant, portal) -> None:
     assert attributes["wins"] + attributes["draws"] + attributes["losses"] == len(letters)
     assert attributes["streak_type"] == attributes["results"][-1]
     assert 1 <= attributes["streak_length"] <= len(letters)
+    matches = attributes["matches"]
+    assert [m["outcome"] for m in matches] == attributes["results"]
+    assert all(m["opponent"] != "TuS Griesheim" and ":" in m["score"] for m in matches)
     # the rank table agrees: the record over the whole season is 3 wins and 4 losses
     played = [r for r in entry.runtime_data.data.results if r.played and "TuS Griesheim" in (r.home, r.away)]
     assert len(played) == 7  # includes a walkover (SV Erbach did not show up)

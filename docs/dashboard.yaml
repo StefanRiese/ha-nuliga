@@ -27,6 +27,9 @@ views:
           - type: tile
             entity: sensor.tus_griesheim_mannliche_jugend_e_table_position
             name: Table position
+          - type: tile
+            entity: sensor.tus_griesheim_mannliche_jugend_e_last_result
+            name: Last result
 
       - type: markdown
         title: Next match
@@ -48,18 +51,12 @@ views:
           {% endif %}
 
       - type: markdown
-        title: Form and last result
+        title: Form
         content: |
-          {% set form = 'sensor.tus_griesheim_mannliche_jugend_e_form' %}
-          {% set last = 'sensor.tus_griesheim_mannliche_jugend_e_last_result' %}
-          {% for r in state_attr(form, 'results') or [] -%}
-          {{ {'win': '🟢', 'draw': '🟡', 'loss': '🔴'}[r] }}
-          {%- endfor %}
-
-          {% if states(last) not in ['unknown', 'unavailable'] -%}
-          Last match: **{{ states(last) }}** against {{ state_attr(last, 'opponent') }},
-          {{ state_attr(last, 'goals') or state_attr(last, 'score') }}
-          {%- endif %}
+          {% set dots = {'win': '🟢', 'draw': '🟡', 'loss': '🔴'} %}
+          {% for m in state_attr('sensor.tus_griesheim_mannliche_jugend_e_form', 'matches') or [] -%}
+          {{ dots[m.outcome] }} {{ 'vs' if m.home else '@' }} {{ m.opponent }} **{{ m.score }}**{{ ' (walkover)' if m.walkover else '' }}
+          {% endfor %}
 
       - type: markdown
         title: Table

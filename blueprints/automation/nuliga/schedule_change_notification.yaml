@@ -1,0 +1,60 @@
+blueprint:
+  name: nuLiga schedule change notification
+  description: >-
+    Runs an action when a match is added, rescheduled or cancelled, so nobody
+    shows up at the wrong time.
+  domain: automation
+  source_url: https://github.com/StefanRiese/ha-nuliga/blob/master/blueprints/automation/nuliga/schedule_change_notification.yaml
+  input:
+    team:
+      name: Team
+      selector:
+        config_entry:
+          integration: nuliga
+    notify:
+      name: Notification
+      description: >-
+        What to do. The variables `change` (added, rescheduled or cancelled),
+        `opponent`, `home` (true or false), `start` (new start, local),
+        `previous_start` (only for rescheduled matches, local) and `text` (a
+        ready-made sentence) are available in templates.
+      selector:
+        action: {}
+
+mode: queued
+max: 10
+
+trigger_variables:
+  team_entry: !input team
+
+triggers:
+  - trigger: event
+    event_type: nuliga_match_changed
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ trigger.event.data.entry_id == team_entry
+         and trigger.event.data.change in ['added', 'rescheduled', 'cancelled'] }}
+
+actions:
+  - variables:
+      change: "{{ trigger.event.data.change }}"
+      opponent: "{{ trigger.event.data.opponent }}"
+      home: "{{ trigger.event.data.team_is_home }}"
+      start: "{{ trigger.event.data.start | as_datetime | as_local }}"
+      previous_start: >-
+        {{ (trigger.event.data.previous_start | as_datetime | as_local) if trigger.event.data.previous_start is defined else '' }}
+      text: >-
+        {% set when = trigger.event.data.start | as_datetime | as_local %}
+        {% if trigger.event.data.change == 'cancelled' %}
+        Cancelled: {{ trigger.event.data.home }} against {{ trigger.event.data.away }}
+        ({{ when.strftime('%d.%m. %H:%M') }})
+        {% elif trigger.event.data.change == 'rescheduled' %}
+        Rescheduled: {{ trigger.event.data.home }} against {{ trigger.event.data.away }}
+        now {{ when.strftime('%d.%m. %H:%M') }}
+        {% else %}
+        New match: {{ trigger.event.data.home }} against {{ trigger.event.data.away }}
+        ({{ when.strftime('%d.%m. %H:%M') }})
+        {% endif %}
+  - sequence: !input notify

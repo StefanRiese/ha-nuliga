@@ -14,7 +14,7 @@
       },
       "team": {
         "title": "Mannschaft wählen",
-        "description": "Mannschaften von {club} in den Ligen dieser Saison.",
+        "description": "Mannschaften von {club} in den Ligen dieser Saison. Zu Beginn einer neuen Saison wählst du hier dieselbe Mannschaft erneut aus.",
         "data": {
           "team": "Mannschaft"
         }
@@ -34,7 +34,9 @@
     },
     "abort": {
       "already_configured": "Diese Mannschaft ist bereits eingerichtet.",
-      "no_calendar": "Für diese Mannschaft wurde kein Kalender gefunden."
+      "no_calendar": "Für diese Mannschaft wurde kein Kalender gefunden.",
+      "reconfigure_successful": "Die Mannschaft verweist jetzt auf die gewählte Liga.",
+      "cannot_connect": "Das Portal ist nicht erreichbar."
     }
   },
   "entity": {
@@ -57,7 +59,21 @@
       },
       "table_rank": {
         "name": "Tabellenplatz"
+      },
+      "countdown": {
+        "name": "Countdown"
       }
+    },
+    "binary_sensor": {
+      "match_today": {
+        "name": "Spiel heute"
+      }
+    }
+  },
+  "issues": {
+    "season_ended": {
+      "title": "Die Saison von {team} ist vorbei",
+      "description": "{team} hat keine anstehenden Spiele mehr und das letzte war vor mehr als drei Wochen. Sobald die neue Saison im Portal angelegt ist, öffne **Einstellungen → Geräte & Dienste → nuLiga**, wähle das Drei-Punkte-Menü dieser Mannschaft und dann **Neu konfigurieren**, um die neue Liga auszuwählen."
     }
   }
 }

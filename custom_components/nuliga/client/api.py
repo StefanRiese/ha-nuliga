@@ -11,6 +11,7 @@ from .html import (
     MAX_HTML_BYTES,
     parse_club_teams,
     parse_group_teams,
+    parse_report_score,
     parse_schedule,
     parse_standings,
     parse_team_portrait,
@@ -100,6 +101,16 @@ class NuLigaApi:
             )
         )
         return parse_schedule(html)
+
+    async def report_score(self, report_id: str, championship: str, group: str):
+        if not report_id.isdigit():
+            raise NuLigaError("invalid report")
+        html = await self._html(
+            self._url(
+                "groupMeetingReport", meeting=report_id, championship=championship, group=group
+            )
+        )
+        return parse_report_score(html)
 
     async def meetings(self, ics_url: str):
         return parse_team_calendar(await self._get(ics_url, MAX_ICS_BYTES))

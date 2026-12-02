@@ -1,4 +1,4 @@
-"""One shared fetch per team: calendar feed, schedule and standings."""
+"""One shared fetch per team: calendar feed, schedule, standings and match scores."""
 
 from __future__ import annotations
 
@@ -8,20 +8,24 @@ from dataclasses import dataclass, field
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .client import Meeting, ParseError, Result, StandingsRow
+from .client import Goals, Meeting, ParseError, Result, StandingsRow
 from .client.api import NuLigaApi, NuLigaError
-from .client.logic import detect_changes
+from .client.logic import detect_changes, outcome, season_ended
 from .const import (
     CONF_CHAMPIONSHIP,
     CONF_GROUP,
     CONF_ICS_URL,
     CONF_PORTAL,
+    CONF_TEAM_NAME,
     DOMAIN,
     EVENT_MATCH_CHANGED,
+    MAX_REPORTS_PER_REFRESH,
     UPDATE_INTERVAL,
 )
 
@@ -33,10 +37,15 @@ class TeamData:
     meetings: list[Meeting]
     results: list[Result] | None = None
     standings: list[StandingsRow] | None = None
+    goals: dict[str, Goals] = field(default_factory=dict)
     errors: dict[str, str] = field(default_factory=dict)
 
 
 type NuLigaConfigEntry = ConfigEntry["NuLigaCoordinator"]
+
+
+def _issue_id(entry: ConfigEntry) -> str:
+    return f"season_ended_{entry.entry_id}"
 
 
 class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
@@ -53,6 +62,16 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
         self.api = NuLigaApi(async_get_clientsession(hass), entry.data[CONF_PORTAL])
         self.last_change = None
         self.changes: list[dict] = []
+        self._goals: dict[str, Goals] = {}
+        self._store: Store[dict[str, list]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.goals")
+
+    async def _async_setup(self) -> None:
+        stored = await self._store.async_load() or {}
+        for report_id, values in stored.items():
+            try:
+                self._goals[report_id] = Goals(*values)
+            except TypeError:
+                continue
 
     async def _async_update_data(self) -> TeamData:
         data = self.config_entry.data
@@ -69,32 +88,107 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
         if isinstance(calendar, BaseException):
             raise calendar
         errors: dict[str, str] = {}
-        results = standing_rows = None
         for name, value in (("results", schedule), ("standings", standings)):
             if isinstance(value, (NuLigaError, ParseError)):
                 errors[name] = type(value).__name__
             elif isinstance(value, BaseException):
                 raise value
-        if "results" not in errors:
-            results = schedule
-        if "standings" not in errors:
-            standing_rows = standings
-        new = TeamData(calendar, results, standing_rows, errors)
+        results = None if "results" in errors else schedule
+        standing_rows = None if "standings" in errors else standings
+
+        if results is not None:
+            await self._update_goals(results, errors)
+        new = TeamData(calendar, results, standing_rows, dict(self._goals), errors)
+        self._update_repair_issue(new)
         if self.data is not None:
-            now = dt_util.now()
-            changes = detect_changes(
-                self.data.meetings,
-                new.meetings,
-                self.data.results or [],
-                new.results if new.results is not None else (self.data.results or []),
-                now,
-            )
-            if changes:
-                self.last_change = dt_util.utcnow()
-                self.changes = changes[-10:]
-                for change in changes:
-                    self.hass.bus.async_fire(
-                        EVENT_MATCH_CHANGED,
-                        {"entry_id": self.config_entry.entry_id, **change},
-                    )
+            self._fire_changes(new)
         return new
+
+    async def _update_goals(self, results: list[Result], errors: dict[str, str]) -> None:
+        """Read the final score of our played matches, a few per refresh."""
+        data = self.config_entry.data
+        team = data[CONF_TEAM_NAME]
+        old = {r.number: r for r in (self.data.results or [])} if self.data else {}
+        changed = False
+        for result in results:
+            before = old.get(result.number)
+            if (
+                before is not None
+                and result.report_id
+                and (before.home_points, before.away_points)
+                != (result.home_points, result.away_points)
+                and self._goals.pop(result.report_id, None) is not None
+            ):
+                changed = True  # a corrected result: read the report again
+        wanted = [
+            r
+            for r in results
+            if r.played
+            and r.report_id
+            and team in (r.home, r.away)
+            and r.report_id not in self._goals
+        ]
+        failed = 0
+        for result in wanted[:MAX_REPORTS_PER_REFRESH]:
+            try:
+                self._goals[result.report_id] = await self.api.report_score(
+                    result.report_id, data[CONF_CHAMPIONSHIP], data[CONF_GROUP]
+                )
+                changed = True
+            except (NuLigaError, ParseError):
+                failed += 1
+        if failed:
+            errors["goals"] = f"{failed} reports unavailable"
+        if changed:
+            await self._store.async_save(
+                {key: [g.home, g.away, g.half_home, g.half_away] for key, g in self._goals.items()}
+            )
+
+    def _update_repair_issue(self, data: TeamData) -> None:
+        entry = self.config_entry
+        if season_ended(data.meetings, dt_util.now()):
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                _issue_id(entry),
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="season_ended",
+                translation_placeholders={"team": entry.title},
+            )
+        else:
+            ir.async_delete_issue(self.hass, DOMAIN, _issue_id(entry))
+
+    def remove_repair_issue(self) -> None:
+        ir.async_delete_issue(self.hass, DOMAIN, _issue_id(self.config_entry))
+
+    def _fire_changes(self, new: TeamData) -> None:
+        changes = detect_changes(
+            self.data.meetings,
+            new.meetings,
+            self.data.results or [],
+            new.results if new.results is not None else (self.data.results or []),
+            dt_util.now(),
+            self.config_entry.data[CONF_TEAM_NAME],
+        )
+        if not changes:
+            return
+        team = self.config_entry.data[CONF_TEAM_NAME]
+        by_number = {r.number: r for r in (new.results or [])}
+        for change in changes:
+            is_home = change["home"] == team
+            change["team_is_home"] = is_home
+            change["opponent"] = change["away"] if is_home else change["home"]
+            if change["change"] == "result" and (result := by_number.get(change["number"])):
+                change["outcome"] = outcome(result, team)
+                goals = new.goals.get(result.report_id or "")
+                if goals is not None:  # known only once the match report is online
+                    change["goals"] = f"{goals.home}:{goals.away}"
+                    if goals.half_home is not None:
+                        change["half_time"] = f"{goals.half_home}:{goals.half_away}"
+        self.last_change = dt_util.utcnow()
+        self.changes = changes[-10:]
+        for change in changes:
+            self.hass.bus.async_fire(
+                EVENT_MATCH_CHANGED, {"entry_id": self.config_entry.entry_id, **change}
+            )

@@ -80,3 +80,13 @@ class GroupTeam:
 @dataclass(frozen=True)
 class TeamPortrait:
     ics_url: str
+
+
+@dataclass(frozen=True)
+class Goals:
+    """Final and half-time score of a played match (home:away), from its report."""
+
+    home: int
+    away: int
+    half_home: int | None = None
+    half_away: int | None = None

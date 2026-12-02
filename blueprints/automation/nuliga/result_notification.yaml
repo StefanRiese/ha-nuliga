@@ -1,0 +1,51 @@
+blueprint:
+  name: nuLiga result notification
+  description: >-
+    Runs an action when a new result of your team appears, for example
+    "Win 22:18 against TG Biblis".
+  domain: automation
+  source_url: https://github.com/StefanRiese/ha-nuliga/blob/master/blueprints/automation/nuliga/result_notification.yaml
+  input:
+    team:
+      name: Team
+      selector:
+        config_entry:
+          integration: nuliga
+    notify:
+      name: Notification
+      description: >-
+        What to do. The variables `outcome` (win, draw or loss), `opponent`,
+        `home` (true or false), `points` (league points, e.g. 2:0), `goals`
+        (e.g. 22:18, empty if the match report is not online yet) and `text`
+        (a ready-made sentence) are available in templates.
+      selector:
+        action: {}
+
+mode: queued
+max: 5
+
+trigger_variables:
+  team_entry: !input team
+
+triggers:
+  - trigger: event
+    event_type: nuliga_match_changed
+    event_data:
+      change: result
+
+conditions:
+  - condition: template
+    value_template: "{{ trigger.event.data.entry_id == team_entry }}"
+
+actions:
+  - variables:
+      outcome: "{{ trigger.event.data.outcome }}"
+      opponent: "{{ trigger.event.data.opponent }}"
+      home: "{{ trigger.event.data.team_is_home }}"
+      points: "{{ trigger.event.data.score }}"
+      goals: "{{ trigger.event.data.goals | default('') }}"
+      text: >-
+        {{ {'win': 'Win', 'draw': 'Draw', 'loss': 'Loss'}[trigger.event.data.outcome] | default('Result') }}
+        {{ trigger.event.data.goals | default(trigger.event.data.score) }}
+        against {{ trigger.event.data.opponent }}
+  - sequence: !input notify

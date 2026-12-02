@@ -4,15 +4,18 @@ from .html import (
     ParseError,
     parse_club_teams,
     parse_group_teams,
+    parse_report_score,
     parse_schedule,
     parse_standings,
     parse_team_portrait,
 )
 from .ics import parse_team_calendar
-from .models import ClubTeam, GroupTeam, Meeting, Result, StandingsRow, TeamPortrait
+from .models import ClubTeam, Goals, GroupTeam, Meeting, Result, StandingsRow, TeamPortrait
 
 __all__ = [
     "ClubTeam",
+    "Goals",
+    "parse_report_score",
     "GroupTeam",
     "TeamPortrait",
     "parse_club_teams",

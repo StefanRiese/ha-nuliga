@@ -1,11 +1,20 @@
-"""Next match, last result and table position."""
+"""Next match, countdown, last result and table position."""
 
 from __future__ import annotations
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.const import UnitOfTime
 from homeassistant.util import dt as dt_util
 
-from .client.logic import last_result, next_meeting, outcome, result_for, standing_of
+from .client.logic import (
+    goal_totals,
+    goals_of,
+    last_result,
+    minutes_until,
+    next_meeting,
+    outcome,
+    standing_of,
+)
 from .coordinator import NuLigaConfigEntry
 from .entity import NuLigaEntity
 
@@ -15,6 +24,7 @@ async def async_setup_entry(hass, entry: NuLigaConfigEntry, async_add_entities):
     async_add_entities(
         [
             NextMatchSensor(coordinator),
+            CountdownSensor(coordinator),
             LastResultSensor(coordinator),
             TableRankSensor(coordinator),
         ]
@@ -62,6 +72,21 @@ class NextMatchSensor(_Base):
         }
 
 
+class CountdownSensor(_Base):
+    """Minutes to the next match; 0 while it is running."""
+
+    key = "countdown"
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+    _attr_suggested_display_precision = 0
+
+    @property
+    def native_value(self):
+        now = dt_util.now()
+        meeting = next_meeting(self.coordinator.data.meetings, now)
+        return minutes_until(meeting, now) if meeting else None
+
+
 class LastResultSensor(_Base):
     key = "last_result"
     _attr_device_class = SensorDeviceClass.ENUM
@@ -85,7 +110,7 @@ class LastResultSensor(_Base):
         if result is None:
             return None
         home = result.home == self.team
-        return {
+        attributes = {
             "score": f"{result.home_points}:{result.away_points}",
             "opponent": result.away if home else result.home,
             "home": home,
@@ -96,6 +121,22 @@ class LastResultSensor(_Base):
             "scored_points": result.home_points if home else result.away_points,
             "conceded_points": result.away_points if home else result.home_points,
         }
+        goals = self.coordinator.data.goals.get(result.report_id or "")
+        if goals is not None:
+            scored, conceded = goals_of(result, self.coordinator.data.goals, self.team)
+            attributes.update(
+                {
+                    "goals": f"{goals.home}:{goals.away}",
+                    "half_time": (
+                        f"{goals.half_home}:{goals.half_away}"
+                        if goals.half_home is not None
+                        else None
+                    ),
+                    "goals_scored": scored,
+                    "goals_conceded": conceded,
+                }
+            )
+        return attributes
 
 
 class TableRankSensor(_Base):
@@ -120,11 +161,28 @@ class TableRankSensor(_Base):
         row = self._row()
         if row is None:
             return None
-        return {
+        data = self.coordinator.data
+        attributes = {
             "played": row.played,
             "won": row.won,
             "drawn": row.drawn,
             "lost": row.lost,
             "points": f"{row.points_for}:{row.points_against}",
-            "teams": len(self.coordinator.data.standings),
+            "teams": len(data.standings),
+            "table": [
+                {
+                    "rank": r.rank,
+                    "team": r.team,
+                    "played": r.played,
+                    "won": r.won,
+                    "drawn": r.drawn,
+                    "lost": r.lost,
+                    "points": f"{r.points_for}:{r.points_against}",
+                }
+                for r in data.standings
+            ],
         }
+        totals = goal_totals(data.results or [], data.goals, self.team)
+        if totals:
+            attributes.update(totals)
+        return attributes

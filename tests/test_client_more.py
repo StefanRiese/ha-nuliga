@@ -92,3 +92,59 @@ def test_detect_changes():
     new_result = replace(next(r for r in results if not r.played), home_points=2, away_points=0)
     updated = [new_result if r.number == new_result.number else r for r in results]
     assert detect_changes(meetings, meetings, results, updated, now)[0]["change"] == "result"
+
+
+def test_report_score_reads_only_the_result():
+    from nuliga_client import Goals, parse_report_score
+
+    assert parse_report_score(read("report_result.html")) == Goals(22, 18, 8, 6)
+    assert parse_report_score("<table><tr><td>Ergebnis</td><td>3:1</td></tr></table>") == Goals(3, 1)
+    with pytest.raises(ParseError):
+        parse_report_score("<html><body>kein Ergebnis</body></html>")
+    with pytest.raises(ParseError):
+        parse_report_score("<table><tr><td>Ergebnis</td><td>noch nicht</td></tr></table>")
+
+
+def test_goal_totals_season_end_and_today():
+    from dataclasses import replace
+
+    from nuliga_client import Goals
+    from nuliga_client.logic import goal_totals, goals_of, is_match_today, minutes_until, season_ended
+
+    results = parse_schedule(read("group_meetings.html"))
+    mine = [r for r in results if r.played and TEAM in (r.home, r.away)]
+    goals = {r.report_id: Goals(20, 10) for r in mine}
+    home = next(r for r in mine if r.home == TEAM)
+    away = next(r for r in mine if r.away == TEAM)
+    assert goals_of(home, goals, TEAM) == (20, 10)
+    assert goals_of(away, goals, TEAM) == (10, 20)
+    assert goals_of(home, {}, TEAM) is None
+    totals = goal_totals(results, goals, TEAM)
+    assert totals["goal_difference"] == totals["goals_for"] - totals["goals_against"]
+    assert goal_totals(results, {}, TEAM) is None  # incomplete reports: no partial totals
+
+    meetings = parse_team_calendar((FIX / "team_meetings.ics").read_bytes())
+    assert season_ended(meetings, meetings[-1].end + timedelta(days=22))
+    assert not season_ended(meetings, meetings[-1].end + timedelta(days=5))
+    assert not season_ended(meetings, meetings[0].start)
+    assert not season_ended([], datetime(2027, 1, 1, tzinfo=TZ))
+    assert not season_ended([replace(m, cancelled=True) for m in meetings], datetime(2030, 1, 1, tzinfo=TZ))
+
+    first = meetings[0]
+    assert is_match_today(meetings, first.start - timedelta(hours=3))
+    assert is_match_today(meetings, first.start + timedelta(minutes=10))
+    assert not is_match_today(meetings, first.start + timedelta(days=2))
+    assert minutes_until(first, first.start - timedelta(minutes=90, seconds=30)) == 90
+    assert minutes_until(first, first.start + timedelta(minutes=5)) == 0
+
+
+def test_results_of_other_teams_are_left_out():
+    from dataclasses import replace
+
+    meetings = parse_team_calendar((FIX / "team_meetings.ics").read_bytes())
+    results = parse_schedule(read("group_meetings.html"))
+    now = datetime(2026, 12, 2, tzinfo=TZ)
+    foreign = next(r for r in results if not r.played and TEAM not in (r.home, r.away))
+    updated = [replace(r, home_points=2, away_points=0) if r is foreign else r for r in results]
+    assert detect_changes(meetings, meetings, results, updated, now)[0]["change"] == "result"
+    assert detect_changes(meetings, meetings, results, updated, now, TEAM) == []

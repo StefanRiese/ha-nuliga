@@ -7,6 +7,12 @@ The section of a version is used as the release notes for that version. Write en
 ## [Unreleased]
 
 ### Added
+- Season rollover: a **Reconfigure** option points a team at its new league without losing entities or history, and a repair notice appears when the season is over (no upcoming match and the last one more than three weeks ago).
+- Real score and half-time score on the last-result sensor, and goals for, goals against and goal difference on the table sensor. They come from the result line of the match report only; referee, timekeeper and scorer data is never read. Each match is read once, a few per refresh, and stored so a restart needs no new requests.
+- Three automation blueprints: match reminder, result notification and schedule change notification.
+- Countdown sensor (minutes to the next match) and a "Match today" binary sensor, both updated every minute without new requests.
+- The table sensor now carries the whole league table as an attribute.
+- Change events now include `opponent` and `team_is_home`, and result events include `outcome`, `goals` and `half_time` when known.
 - Home Assistant integration: calendar of all matches, next match, last result and table position per team.
 - Setup in the UI: enter the portal and club number, then pick the team. German and English translations.
 - `nuliga_match_changed` event when a match is added, rescheduled or cancelled, or a result appears.
@@ -24,6 +30,6 @@ The section of a version is used as the release notes for that version. Write en
 
 ### Notes
 - Handball portals only. Install through a HACS custom repository until the first release.
-- Goals are not available because they exist only in match reports, which list referees by name.
+- Goals appear shortly after a result, once the match report is online. If it is not there yet, the next poll picks it up.
 
 [Unreleased]: https://github.com/StefanRiese/ha-nuliga/compare/HEAD

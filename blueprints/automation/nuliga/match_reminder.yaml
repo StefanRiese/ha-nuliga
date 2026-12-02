@@ -1,0 +1,63 @@
+blueprint:
+  name: nuLiga match reminder
+  description: >-
+    Sends a reminder a set time before the next match, with opponent, hall and
+    address. Uses the "Next match" sensor of the nuLiga integration.
+  domain: automation
+  source_url: https://github.com/StefanRiese/ha-nuliga/blob/master/blueprints/automation/nuliga/match_reminder.yaml
+  input:
+    next_match:
+      name: Next match sensor
+      description: The "Next match" sensor of your team.
+      selector:
+        entity:
+          filter:
+            - integration: nuliga
+              domain: sensor
+              device_class: timestamp
+    lead_time:
+      name: Remind me this long before the start
+      default: 90
+      selector:
+        number:
+          min: 5
+          max: 1440
+          step: 5
+          unit_of_measurement: minutes
+          mode: box
+    notify:
+      name: Notification
+      description: >-
+        What to do. The variables `opponent`, `home` (true or false), `venue`,
+        `address`, `start` (local time, HH:MM) and `text` (a ready-made sentence)
+        are available in templates.
+      selector:
+        action: {}
+
+mode: single
+max_exceeded: silent
+
+trigger_variables:
+  next_match_entity: !input next_match
+  lead_minutes: !input lead_time
+
+triggers:
+  - trigger: template
+    value_template: >-
+      {% set start = states(next_match_entity) | as_datetime(none) %}
+      {{ start is not none and 0 < (start - now()).total_seconds() <= lead_minutes * 60 }}
+
+actions:
+  - variables:
+      match: !input next_match
+      opponent: "{{ state_attr(match, 'opponent') }}"
+      home: "{{ state_attr(match, 'home') }}"
+      venue: "{{ state_attr(match, 'venue') }}"
+      address: "{{ state_attr(match, 'address') }}"
+      start: "{{ (states(match) | as_datetime | as_local).strftime('%H:%M') }}"
+      text: >-
+        {{ 'Home match' if state_attr(match, 'home') else 'Away match' }} against
+        {{ state_attr(match, 'opponent') }} at
+        {{ (states(match) | as_datetime | as_local).strftime('%H:%M') }},
+        {{ state_attr(match, 'venue') }}, {{ state_attr(match, 'address') }}.
+  - sequence: !input notify

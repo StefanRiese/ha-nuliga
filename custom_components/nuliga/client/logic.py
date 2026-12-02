@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from .models import Meeting, Result, StandingsRow
+from .models import Goals, Meeting, Result, StandingsRow
 
 
 def next_meeting(meetings: list[Meeting], now: datetime) -> Meeting | None:
@@ -45,8 +45,12 @@ def detect_changes(
     old_results: list[Result],
     new_results: list[Result],
     now: datetime,
+    team: str | None = None,
 ) -> list[dict]:
-    """Added, rescheduled, cancelled matches and new results. Past matches are ignored."""
+    """Added, rescheduled, cancelled matches and new results. Past matches are ignored.
+
+    With ``team``, results of other teams in the league are left out.
+    """
     changes: list[dict] = []
     before = {m.uid: m for m in old_meetings}
     for meeting in new_meetings:
@@ -84,6 +88,8 @@ def detect_changes(
     earlier = {r.number: r for r in old_results}
     for result in new_results:
         previous = earlier.get(result.number)
+        if team is not None and team not in (result.home, result.away):
+            continue
         if result.played and (
             previous is None
             or (previous.home_points, previous.away_points)
@@ -99,3 +105,44 @@ def detect_changes(
                 }
             )
     return changes
+
+
+def goals_of(result: Result, goals: dict[str, Goals], team: str) -> tuple[int, int] | None:
+    """(scored, conceded) of ``team`` in a played match, if its report was read."""
+    found = goals.get(result.report_id or "")
+    if found is None or team not in (result.home, result.away):
+        return None
+    return (found.home, found.away) if result.home == team else (found.away, found.home)
+
+
+def goal_totals(results: list[Result], goals: dict[str, Goals], team: str) -> dict | None:
+    """Goals scored and conceded over all played matches, only if every report is known."""
+    played = [r for r in results if r.played and team in (r.home, r.away)]
+    pairs = [goals_of(r, goals, team) for r in played]
+    if not played or any(p is None for p in pairs):
+        return None
+    scored, conceded = sum(p[0] for p in pairs), sum(p[1] for p in pairs)
+    return {"goals_for": scored, "goals_against": conceded, "goal_difference": scored - conceded}
+
+
+def season_ended(meetings: list[Meeting], now: datetime, grace_days: int = 21) -> bool:
+    """No upcoming match, and the last one ended more than ``grace_days`` ago."""
+    from datetime import timedelta
+
+    live = [m for m in meetings if not m.cancelled]
+    if not live or any(m.end > now for m in live):
+        return False
+    return now - max(m.end for m in live) > timedelta(days=grace_days)
+
+
+def is_match_today(meetings: list[Meeting], now: datetime) -> bool:
+    return any(
+        not m.cancelled and (m.start.astimezone(now.tzinfo).date() == now.date() or m.start <= now < m.end)
+        for m in meetings
+    )
+
+
+def minutes_until(meeting: Meeting, now: datetime) -> int:
+    """Whole minutes to the start; 0 while the match is running."""
+    seconds = (meeting.start - now).total_seconds()
+    return max(0, int(seconds // 60))

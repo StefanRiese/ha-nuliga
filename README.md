@@ -22,13 +22,16 @@ First target is handball on the Hessian federation (HHV) portal, starting with *
 ## Features
 
 - **Calendar** with every match of the team: teams, hall, address, match number. Cancelled matches are left out.
-- **Next match** sensor (start time) with opponent, home or away, hall, address and match number as attributes.
-- **Last result** sensor: win, draw or loss, with the score in league points (for example `2:0`) and opponent.
-- **Table position** sensor with played games, record, points and the number of teams.
-- **Change events**: `nuliga_match_changed` is fired when a match is added, rescheduled or cancelled, or when a new result appears. Changes are detected on each poll, every 30 minutes.
+- **Next match** (start time) with opponent, home or away, hall and address as attributes.
+- **Countdown** in minutes to the next match, and **Match today**, handy for match-day automations.
+- **Last result**: win, draw or loss, with the league points (for example `2:0`) and, once the match report is online, the real score (`22:18`) and half-time score.
+- **Table position** with the record, points, goals for and against, and the **whole table** as an attribute for a dashboard card.
+- **Change events**: `nuliga_match_changed` fires when a match is added, rescheduled or cancelled, or when your team's result appears. Changes are detected on each poll, every 30 minutes.
+- **Blueprints** for a match reminder, result messages and schedule-change alerts, see [below](#blueprints).
+- **New season**: when the season is over, a repair notice reminds you to use **Reconfigure** to point the team at its new league. Entities and history stay.
 - **Several teams**: add the integration once per team.
 
-If the league pages cannot be read, the calendar and next match keep working and only the result and table sensors become unavailable.
+If the league pages cannot be read, the calendar, next match and countdown keep working and only the result and table sensors become unavailable.
 
 ### Entities per team
 
@@ -36,12 +39,24 @@ If the league pages cannot be read, the calendar and next match keep working and
 |---|---|---|
 | `calendar.<team>_matches` | next match | all matches via the calendar |
 | `sensor.<team>_next_match` | start time | `opponent`, `home`, `venue`, `address`, `match_number`, `league`, `end` |
-| `sensor.<team>_last_result` | `win`, `draw`, `loss` | `score`, `opponent`, `home`, `date`, `scored_points`, `conceded_points` |
-| `sensor.<team>_table_position` | rank | `played`, `won`, `drawn`, `lost`, `points`, `teams` |
+| `sensor.<team>_countdown` | minutes (0 while running) | |
+| `binary_sensor.<team>_match_today` | on from midnight of the match day until it ends | `start`, `opponent`, `home`, `venue` |
+| `sensor.<team>_last_result` | `win`, `draw`, `loss` | `score` (points), `opponent`, `home`, `date`, `scored_points`, `conceded_points`, and when known `goals`, `half_time`, `goals_scored`, `goals_conceded` |
+| `sensor.<team>_table_position` | rank | `played`, `won`, `drawn`, `lost`, `points`, `teams`, `table` (every row), and when all reports are known `goals_for`, `goals_against`, `goal_difference` |
 
 ### Event data
 
-`nuliga_match_changed` carries `entry_id`, `change` (`added`, `rescheduled`, `cancelled` or `result`), `number`, `home`, `away`, plus `start` and `previous_start` for rescheduled matches or `score` for results.
+`nuliga_match_changed` carries `entry_id`, `change` (`added`, `rescheduled`, `cancelled` or `result`), `number`, `home`, `away`, `opponent` and `team_is_home`. Rescheduled matches add `start` and `previous_start`, results add `score`, `outcome` and, if the report is online, `goals` and `half_time`. Results of other teams in the league do not fire events.
+
+### Blueprints
+
+| Blueprint | What it does | Import |
+|---|---|---|
+| Match reminder | Runs your action a set time before the next match | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FStefanRiese%2Fha-nuliga%2Fblob%2Fmaster%2Fblueprints%2Fautomation%2Fnuliga%2Fmatch_reminder.yaml) |
+| Result notification | Runs your action when a result appears, for example "Win 22:18 against TG Biblis" | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FStefanRiese%2Fha-nuliga%2Fblob%2Fmaster%2Fblueprints%2Fautomation%2Fnuliga%2Fresult_notification.yaml) |
+| Schedule change | Runs your action when a match is added, rescheduled or cancelled | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FStefanRiese%2Fha-nuliga%2Fblob%2Fmaster%2Fblueprints%2Fautomation%2Fnuliga%2Fschedule_change_notification.yaml) |
+
+Each blueprint lets you pick the action (for example a mobile notification) and gives it variables such as `text`, `opponent` and `home`; the blueprint's description lists them.
 
 ## Where the data comes from
 
@@ -49,8 +64,11 @@ If the league pages cannot be read, the calendar and next match keep working and
 |---|---|
 | Schedule, halls, addresses | Public team calendar feed (iCal) |
 | Results, table | Public league page (HTML) |
+| Real score, half-time | Result line of the public match report (HTML), once per match |
 
-Details, URL patterns and quirks are in [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md). Match reports are deliberately not read, because they list referees and timekeepers by name.
+Details, URL patterns and quirks are in [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
+
+The real score comes from the match report. Only its result line is read: the report also lists referees, timekeepers and every scorer, and none of that is read or stored. Each played match is fetched once and the score is kept, so it needs no further requests, even after a restart.
 
 ## Installation
 
@@ -68,14 +86,15 @@ Only handball portals are supported for now.
 - [x] Data source research
 - [x] Client: team calendar, schedule and results, standings (tested against real pages)
 - [x] Polling coordinator (every 30 minutes) with change detection
-- [x] Config flow: portal, club, team
-- [x] Calendar, sensors and change events
+- [x] Config flow: portal, club, team, and reconfigure for a new season
+- [x] Calendar, sensors, countdown, match today and change events
+- [x] Real score and goal difference from match reports
+- [x] Blueprints: reminder, results, schedule changes
 - [x] German and English translations
 - [x] CI with Home Assistant tests, hassfest and HACS validation
 - [ ] First release
 - [ ] Options: poll interval, include or skip tournament days
 - [ ] Other sports and federations
-- [ ] Countdown sensor
 
 ## Development
 

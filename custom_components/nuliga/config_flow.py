@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigFlow, ConfigFlowResult
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -17,6 +17,7 @@ from .const import (
     CONF_GROUP,
     CONF_ICS_URL,
     CONF_PORTAL,
+    CONF_TEAM_LABEL,
     CONF_TEAM_NAME,
     CONF_TEAMTABLE,
     DEFAULT_PORTAL,
@@ -34,6 +35,7 @@ class NuLigaConfigFlow(ConfigFlow, domain=DOMAIN):
         self._teams: dict[str, ClubTeam] = {}
         self._selected: ClubTeam | None = None
         self._candidates: dict[str, GroupTeam] = {}
+        self._default_team = vol.UNDEFINED
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
@@ -90,7 +92,7 @@ class NuLigaConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="team",
             data_schema=vol.Schema(
                 {
-                    vol.Required("team"): selector.SelectSelector(
+                    vol.Required("team", default=self._default_team): selector.SelectSelector(
                         selector.SelectSelectorConfig(
                             options=options, mode=selector.SelectSelectorMode.DROPDOWN
                         )
@@ -100,6 +102,24 @@ class NuLigaConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={"club": self._club_name},
             errors=errors,
         )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Point the entry at the team's league of a new season (or another team)."""
+        entry = self._get_reconfigure_entry()
+        self._host, self._club = entry.data[CONF_PORTAL], entry.data[CONF_CLUB]
+        api = NuLigaApi(async_get_clientsession(self.hass), self._host)
+        try:
+            self._club_name, teams = await api.club_teams(self._club)
+        except (NuLigaError, ParseError):
+            return self.async_abort(reason="cannot_connect")
+        self._teams = {f"{t.championship}|{t.group}|{t.label}": t for t in teams}
+        label = entry.data.get(CONF_TEAM_LABEL)
+        self._default_team = next(
+            (key for key, team in self._teams.items() if team.label == label), vol.UNDEFINED
+        )
+        return await self.async_step_team()
 
     async def async_step_pick(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Several teams of the club (or none by name) in one league: ask which one."""
@@ -124,8 +144,18 @@ class NuLigaConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def _finish(self, team: GroupTeam) -> ConfigFlowResult:
         assert self._selected is not None
-        await self.async_set_unique_id(f"{self._host}_{team.teamtable}")
-        self._abort_if_unique_id_configured()
+        unique_id = f"{self._host}_{team.teamtable}"
+        reconfiguring = self.source == SOURCE_RECONFIGURE
+        if reconfiguring:
+            current = self._get_reconfigure_entry()
+            if any(
+                e.unique_id == unique_id and e.entry_id != current.entry_id
+                for e in self._async_current_entries(include_ignore=False)
+            ):
+                return self.async_abort(reason="already_configured")
+        else:
+            await self.async_set_unique_id(unique_id)
+            self._abort_if_unique_id_configured()
         api = NuLigaApi(async_get_clientsession(self.hass), self._host)
         try:
             portrait = await api.team_portrait(
@@ -133,15 +163,19 @@ class NuLigaConfigFlow(ConfigFlow, domain=DOMAIN):
             )
         except (NuLigaError, ParseError):
             return self.async_abort(reason="no_calendar")
-        return self.async_create_entry(
-            title=f"{team.name} ({self._selected.label})",
-            data={
-                CONF_PORTAL: self._host,
-                CONF_CLUB: self._club,
-                CONF_CHAMPIONSHIP: self._selected.championship,
-                CONF_GROUP: self._selected.group,
-                CONF_TEAMTABLE: team.teamtable,
-                CONF_TEAM_NAME: team.name,
-                CONF_ICS_URL: portrait.ics_url,
-            },
-        )
+        data = {
+            CONF_PORTAL: self._host,
+            CONF_CLUB: self._club,
+            CONF_CHAMPIONSHIP: self._selected.championship,
+            CONF_GROUP: self._selected.group,
+            CONF_TEAMTABLE: team.teamtable,
+            CONF_TEAM_NAME: team.name,
+            CONF_TEAM_LABEL: self._selected.label,
+            CONF_ICS_URL: portrait.ics_url,
+        }
+        title = f"{team.name} ({self._selected.label})"
+        if reconfiguring:
+            return self.async_update_reload_and_abort(
+                current, unique_id=unique_id, title=title, data_updates=data
+            )
+        return self.async_create_entry(title=title, data=data)

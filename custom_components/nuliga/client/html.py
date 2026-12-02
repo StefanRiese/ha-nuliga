@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlparse
 from bs4 import BeautifulSoup
 
 from .ics import TZ
-from .models import ClubTeam, GroupTeam, Result, StandingsRow, TeamPortrait
+from .models import ClubTeam, Goals, GroupTeam, Result, StandingsRow, TeamPortrait
 
 MAX_HTML_BYTES = 3_000_000
 _SCORE = re.compile(r"^(\d+):(\d+)$")
@@ -179,3 +179,31 @@ def parse_team_portrait(html: str, host: str) -> TeamPortrait:
         if url.scheme == "https" and url.netloc == host:
             return TeamPortrait(link["href"])
     raise ParseError("calendar link not found")
+
+
+_FINAL = re.compile(r"(\d+):(\d+)(?:\s*\((\d+):(\d+)\))?")
+
+
+def parse_report_score(html: str) -> Goals:
+    """Final and half-time score from a match report.
+
+    Only the ``Ergebnis`` row is read. The report also lists referees,
+    timekeepers and every scorer; none of that is touched or kept.
+    """
+    if len(html) > MAX_HTML_BYTES:
+        raise ParseError("page too large")
+    soup = BeautifulSoup(html, "html.parser")
+    for label in soup.find_all("td"):
+        if _text(label) != "Ergebnis":
+            continue
+        value = label.find_next_sibling("td")
+        match = _FINAL.fullmatch(_text(value)) if value else None
+        if match:
+            home, away, half_home, half_away = match.groups()
+            return Goals(
+                int(home),
+                int(away),
+                int(half_home) if half_home else None,
+                int(half_away) if half_away else None,
+            )
+    raise ParseError("result not found")

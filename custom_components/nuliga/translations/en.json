@@ -14,7 +14,7 @@
       },
       "team": {
         "title": "Choose the team",
-        "description": "Teams of {club} in this season's leagues.",
+        "description": "Teams of {club} in this season's leagues. When a new season starts, choose the same team again here.",
         "data": {
           "team": "Team"
         }
@@ -34,7 +34,9 @@
     },
     "abort": {
       "already_configured": "This team is already set up.",
-      "no_calendar": "No calendar feed was found for this team."
+      "no_calendar": "No calendar feed was found for this team.",
+      "reconfigure_successful": "The team now points to the selected league.",
+      "cannot_connect": "The portal could not be reached."
     }
   },
   "entity": {
@@ -57,7 +59,21 @@
       },
       "table_rank": {
         "name": "Table position"
+      },
+      "countdown": {
+        "name": "Countdown"
       }
+    },
+    "binary_sensor": {
+      "match_today": {
+        "name": "Match today"
+      }
+    }
+  },
+  "issues": {
+    "season_ended": {
+      "title": "Season of {team} is over",
+      "description": "{team} has no upcoming matches and the last one was more than three weeks ago. When the new season has started on the portal, open **Settings → Devices & services → nuLiga**, choose the three-dot menu of this team and select **Reconfigure** to pick its new league."
     }
   }
 }

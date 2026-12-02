@@ -6,11 +6,19 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+### Added
+- **Form** sensor: the last five results as `WWLDW`, with wins, draws, losses and the current streak.
+- The next-match sensor shows how the first round against that opponent ended (`previous_outcome`, `previous_score`, `previous_goals`, `previous_home`, `previous_date`).
+- **Match changes** event entity (added, rescheduled, cancelled, result). It appears as a trigger in the automation editor.
+- A ready-made dashboard example in `docs/dashboard.yaml`, tested against the real entities.
+- High-resolution (`@2x`) versions of the logo and the dark icon and logo.
+
 ### Changed
 - Requires Home Assistant 2026.3 or newer, the first version that shows icons shipped inside a custom integration. Tests now run against the latest Home Assistant, including a check that the icon and logo are served.
 
-### Added
-- High-resolution (`@2x`) versions of the logo and the dark icon and logo.
+### Fixed
+- A match decided without playing (a team did not show up, or a ruling) was shown as not played, so it was missing from the last result, the form and the change events. It now counts as 2:0 like in the table, and the last-result sensor shows `walkover`. Matches of withdrawn teams stay void.
+- Goal totals are no longer blocked by a walkover, which has no match report.
 
 ## [0.1.0] - 2026-12-02
 

@@ -1,0 +1,85 @@
+# nuLiga dashboard example: one view with the next match, form, table and calendar.
+#
+# How to use it
+#   1. Settings -> Dashboards -> add a dashboard (or open an existing one),
+#      three-dot menu -> Edit -> three-dot menu -> Raw configuration editor.
+#   2. Paste the "views:" part below (or the whole file for a new dashboard).
+#   3. Replace "tus_griesheim_mannliche_jugend_e" with the prefix of your own
+#      entities: look at Settings -> Devices & services -> nuLiga -> your team.
+#      A search-and-replace over the whole file is enough.
+#
+# Only standard cards are used, no custom frontend code.
+title: Handball
+views:
+  - title: Team
+    path: handball
+    icon: mdi:handball
+    cards:
+      - type: horizontal-stack
+        cards:
+          - type: tile
+            entity: sensor.tus_griesheim_mannliche_jugend_e_countdown
+            name: Countdown
+            icon: mdi:timer-outline
+          - type: tile
+            entity: binary_sensor.tus_griesheim_mannliche_jugend_e_match_today
+            name: Match today
+          - type: tile
+            entity: sensor.tus_griesheim_mannliche_jugend_e_table_position
+            name: Table position
+
+      - type: markdown
+        title: Next match
+        content: |
+          {% set m = 'sensor.tus_griesheim_mannliche_jugend_e_next_match' %}
+          {% if states(m) not in ['unknown', 'unavailable'] %}
+          **{{ 'Home' if state_attr(m, 'home') else 'Away' }}** against **{{ state_attr(m, 'opponent') }}**
+
+          {{ as_timestamp(states(m)) | timestamp_custom('%A, %d.%m. at %H:%M') }}
+
+          {{ state_attr(m, 'venue') }}, {{ state_attr(m, 'address') }}
+          {% if state_attr(m, 'previous_outcome') %}
+
+          First round: {{ {'win': 'win', 'draw': 'draw', 'loss': 'loss'}[state_attr(m, 'previous_outcome')] }}
+          {{ state_attr(m, 'previous_goals') or state_attr(m, 'previous_score') }}
+          {% endif %}
+          {% else %}
+          No upcoming match.
+          {% endif %}
+
+      - type: markdown
+        title: Form and last result
+        content: |
+          {% set form = 'sensor.tus_griesheim_mannliche_jugend_e_form' %}
+          {% set last = 'sensor.tus_griesheim_mannliche_jugend_e_last_result' %}
+          {% for r in state_attr(form, 'results') or [] -%}
+          {{ {'win': '🟢', 'draw': '🟡', 'loss': '🔴'}[r] }}
+          {%- endfor %}
+
+          {% if states(last) not in ['unknown', 'unavailable'] -%}
+          Last match: **{{ states(last) }}** against {{ state_attr(last, 'opponent') }},
+          {{ state_attr(last, 'goals') or state_attr(last, 'score') }}
+          {%- endif %}
+
+      - type: markdown
+        title: Table
+        content: |
+          {% set t = 'sensor.tus_griesheim_mannliche_jugend_e_table_position' %}
+          {% set rank = states(t) | int(0) %}
+          | # | Team | P | W | D | L | Points |
+          |--:|---|--:|--:|--:|--:|--:|
+          {% for r in state_attr(t, 'table') or [] -%}
+          | {{ r.rank }} | {{ '**' ~ r.team ~ '**' if r.rank == rank else r.team }} | {{ r.played }} | {{ r.won }} | {{ r.drawn }} | {{ r.lost }} | {{ r.points }} |
+          {% endfor %}
+
+      - type: calendar
+        title: Matches
+        initial_view: listWeek
+        entities:
+          - calendar.tus_griesheim_mannliche_jugend_e_matches
+
+      - type: logbook
+        title: Changes
+        hours_to_show: 336
+        target:
+          entity_id: event.tus_griesheim_mannliche_jugend_e_match_changes

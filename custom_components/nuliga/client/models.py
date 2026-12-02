@@ -6,6 +6,13 @@ from dataclasses import dataclass
 from datetime import datetime
 
 
+# Result codes of the schedule page for a match that was not played to a score.
+# NH/NG: home/guest did not show up; WH/WG: ruling against home/guest.
+WALKOVER_POINTS = {"NH": (0, 2), "WH": (0, 2), "NG": (2, 0), "WG": (2, 0)}
+# ZH/ZG: home/guest team withdrawn. These matches are void and get no points.
+WITHDRAWN = {"ZH", "ZG"}
+
+
 @dataclass(frozen=True)
 class Meeting:
     """One match of the team, from the team's iCal feed."""
@@ -41,10 +48,16 @@ class Result:
     away_points: int | None
     rescheduled: bool = False
     report_id: str | None = None
+    status: str | None = None  # NH, NG, WH, WG, ZH or ZG when no score was played
 
     @property
     def played(self) -> bool:
         return self.home_points is not None
+
+    @property
+    def walkover(self) -> bool:
+        """Decided without playing (no-show or a ruling): 2:0 points, no match report."""
+        return self.status in WALKOVER_POINTS
 
 
 @dataclass(frozen=True)

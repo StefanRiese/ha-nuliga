@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -26,6 +27,7 @@ from .const import (
     DOMAIN,
     EVENT_MATCH_CHANGED,
     MAX_REPORTS_PER_REFRESH,
+    SIGNAL_CHANGE,
     UPDATE_INTERVAL,
 )
 
@@ -191,4 +193,7 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
         for change in changes:
             self.hass.bus.async_fire(
                 EVENT_MATCH_CHANGED, {"entry_id": self.config_entry.entry_id, **change}
+            )
+            async_dispatcher_send(
+                self.hass, SIGNAL_CHANGE.format(self.config_entry.entry_id), dict(change)
             )

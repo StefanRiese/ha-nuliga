@@ -7,13 +7,16 @@ from homeassistant.const import UnitOfTime
 from homeassistant.util import dt as dt_util
 
 from .client.logic import (
+    form,
     goal_totals,
     goals_of,
     last_result,
     minutes_until,
     next_meeting,
     outcome,
+    previous_meeting,
     standing_of,
+    streak,
 )
 from .coordinator import NuLigaConfigEntry
 from .entity import NuLigaEntity
@@ -26,6 +29,7 @@ async def async_setup_entry(hass, entry: NuLigaConfigEntry, async_add_entities):
             NextMatchSensor(coordinator),
             CountdownSensor(coordinator),
             LastResultSensor(coordinator),
+            FormSensor(coordinator),
             TableRankSensor(coordinator),
         ]
     )
@@ -59,8 +63,9 @@ class NextMatchSensor(_Base):
         if meeting is None:
             return None
         home = meeting.is_home(self.team)
-        return {
-            "opponent": meeting.away if home else meeting.home,
+        opponent = meeting.away if home else meeting.home
+        attributes = {
+            "opponent": opponent,
             "home": home,
             "home_team": meeting.home,
             "away_team": meeting.away,
@@ -70,6 +75,25 @@ class NextMatchSensor(_Base):
             "league": meeting.league,
             "end": meeting.end.isoformat(),
         }
+        data = self.coordinator.data
+        earlier = (
+            previous_meeting(data.results, self.team, opponent, meeting.start)
+            if data.results
+            else None
+        )
+        if earlier is not None:
+            attributes.update(
+                {
+                    "previous_outcome": outcome(earlier, self.team),
+                    "previous_score": f"{earlier.home_points}:{earlier.away_points}",
+                    "previous_home": earlier.home == self.team,
+                    "previous_date": earlier.start.isoformat(),
+                }
+            )
+            goals = data.goals.get(earlier.report_id or "")
+            if goals is not None:
+                attributes["previous_goals"] = f"{goals.home}:{goals.away}"
+        return attributes
 
 
 class CountdownSensor(_Base):
@@ -118,6 +142,7 @@ class LastResultSensor(_Base):
             "away_team": result.away,
             "date": result.start.isoformat() if result.start else None,
             "match_number": result.number,
+            "walkover": result.walkover,
             "scored_points": result.home_points if home else result.away_points,
             "conceded_points": result.away_points if home else result.home_points,
         }
@@ -137,6 +162,43 @@ class LastResultSensor(_Base):
                 }
             )
         return attributes
+
+
+_LETTER = {"win": "W", "draw": "D", "loss": "L"}
+
+
+class FormSensor(_Base):
+    """The last five results, oldest first, e.g. ``WWLDW``."""
+
+    key = "form"
+    _attr_icon = "mdi:chart-timeline-variant"
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.data.results is not None
+
+    def _outcomes(self) -> list[str]:
+        return form(self.coordinator.data.results or [], self.team)
+
+    @property
+    def native_value(self):
+        outcomes = self._outcomes()
+        return "".join(_LETTER[o] for o in outcomes) if outcomes else None
+
+    @property
+    def extra_state_attributes(self):
+        outcomes = self._outcomes()
+        if not outcomes:
+            return None
+        kind, length = streak(outcomes)
+        return {
+            "results": outcomes,
+            "wins": outcomes.count("win"),
+            "draws": outcomes.count("draw"),
+            "losses": outcomes.count("loss"),
+            "streak_type": kind,
+            "streak_length": length,
+        }
 
 
 class TableRankSensor(_Base):

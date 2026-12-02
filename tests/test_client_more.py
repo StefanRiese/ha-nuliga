@@ -171,3 +171,83 @@ def test_club_search_results():
 def test_club_search_keeps_no_contact_data():
     html = read("club_search_many.html")
     assert "@" not in html and "encodeEmail" not in html
+
+
+def test_form_and_streak():
+    from nuliga_client.logic import form, streak
+
+    results = parse_schedule(read("group_meetings.html"))
+    outcomes = form(results, TEAM)
+    played = [r for r in results if r.played and TEAM in (r.home, r.away)]
+    assert 0 < len(outcomes) <= 5 and set(outcomes) <= {"win", "draw", "loss"}
+    assert form(results, TEAM, count=2) == outcomes[-2:]  # newest results are kept
+    assert len(form(results, TEAM, count=99)) == len(played)
+    assert form(results, "Nobody") == []
+
+    assert streak([]) == (None, 0)
+    assert streak(["win", "loss", "loss", "loss"]) == ("loss", 3)
+    assert streak(["loss", "win"]) == ("win", 1)
+    assert streak(["win", "win", "win"]) == ("win", 3)
+
+
+def test_previous_meeting_is_the_first_round():
+    from nuliga_client.logic import previous_meeting
+
+    results = parse_schedule(read("group_meetings.html"))
+    opponent = "JSGmE Zwingenberg/Alsbach"
+    pair = sorted(
+        (r for r in results if {r.home, r.away} == {TEAM, opponent}), key=lambda r: r.start
+    )
+    first, second = pair
+    assert first.played and not second.played  # round one is done, the return game is not
+    found = previous_meeting(results, TEAM, opponent, second.start)
+    assert found == first
+    # for the first game itself there is nothing earlier
+    assert previous_meeting(results, TEAM, opponent, first.start) is None
+    # a pair that has not played yet has no previous meeting
+    assert previous_meeting(results, TEAM, "TG Eberstadt II", datetime(2030, 1, 1, tzinfo=TZ)) is None
+    assert previous_meeting(results, TEAM, "Somebody else", datetime(2030, 1, 1, tzinfo=TZ)) is None
+
+
+def test_walkover_results_count_like_the_table():
+    from nuliga_client.logic import goal_totals, outcome
+
+    results = parse_schedule(read("group_meetings.html"))
+    by_number = {r.number: r for r in results}
+    erbach = by_number[40]  # SV Erbach did not show up (NH): TuS Griesheim wins 2:0
+    assert (erbach.status, erbach.walkover, erbach.played) == ("NH", True, True)
+    assert (erbach.home_points, erbach.away_points) == (0, 2)
+    assert outcome(erbach, TEAM) == "win"
+    assert by_number[4].status is None and not by_number[4].walkover
+
+    # our record from the results agrees with the table: 7 played, 3 wins, 4 losses
+    mine = [r for r in results if r.played and TEAM in (r.home, r.away)]
+    counts = [outcome(r, TEAM) for r in mine]
+    row = standing_of(parse_standings(read("group_page.html")), TEAM)
+    assert (len(mine), counts.count("win"), counts.count("draw"), counts.count("loss")) == (
+        row.played,
+        row.won,
+        row.drawn,
+        row.lost,
+    )
+    # no match report exists for a walkover, and that must not block the goal totals
+    from nuliga_client import Goals
+
+    goals = {r.report_id: Goals(20, 10) for r in mine if r.report_id}
+    assert goal_totals(results, goals, TEAM) is not None
+
+
+def test_status_codes():
+    from nuliga_client.models import WALKOVER_POINTS, WITHDRAWN
+
+    html = """<table class="result-set"><tr><td>Tag</td><td>Datum</td><td>Zeit</td><td>Ort</td>
+    <td>Nr.</td><td>Heimmannschaft</td><td>Gastmannschaft</td><td></td></tr>{rows}</table>"""
+    row = ("<tr><td>Sa</td><td>01.11.2026</td><td>10:00</td><td>1</td><td>{n}</td><td>A</td><td>B</td>"
+           "<td title='x'>{code}</td></tr>")
+    rows = "".join(row.format(n=i, code=c) for i, c in enumerate(["NH", "NG", "WH", "WG", "ZH", "ZG", "??"], 1))
+    parsed = {r.number: r for r in parse_schedule(html.format(rows=rows))}
+    assert [(parsed[i].home_points, parsed[i].away_points) for i in (1, 2, 3, 4)] == [(0, 2), (2, 0), (0, 2), (2, 0)]
+    for number in (5, 6):  # withdrawn team: void, no points
+        assert parsed[number].status in WITHDRAWN and not parsed[number].played
+    assert parsed[7].status is None and not parsed[7].played  # unknown code: left alone
+    assert set(WALKOVER_POINTS) == {"NH", "NG", "WH", "WG"}

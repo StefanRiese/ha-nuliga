@@ -25,11 +25,16 @@ First target is handball on the Hessian federation (HHV) portal, starting with *
 - **Next match** (start time) with opponent, home or away, hall and address as attributes.
 - **Countdown** in minutes to the next match, and **Match today**, handy for match-day automations.
 - **Last result**: win, draw or loss, with the league points (for example `2:0`) and, once the match report is online, the real score (`22:18`) and half-time score.
+- **Form**: the last five results as `WWLDW`, with the current streak.
+- **Previous meeting**: the next-match sensor shows how the first round against that opponent ended.
 - **Table position** with the record, points, goals for and against, and the **whole table** as an attribute for a dashboard card.
+- **Match changes** as a Home Assistant event entity: pick it as a trigger in the automation editor, no YAML needed.
 - **Change events**: `nuliga_match_changed` fires when a match is added, rescheduled or cancelled, or when your team's result appears. Changes are detected on each poll, every 30 minutes.
 - **Blueprints** for a match reminder, result messages and schedule-change alerts, see [below](#blueprints).
 - **New season**: when the season is over, a repair notice reminds you to use **Reconfigure** to point the team at its new league. Entities and history stay.
 - **Several teams**: add the integration once per team.
+
+A match decided without playing (a team did not show up, or a ruling) counts like the table counts it, as 2:0 in league points, and is marked `walkover` on the last-result sensor. It has no match report, so it has no goals. A match of a withdrawn team is void and not counted.
 
 If the league pages cannot be read, the calendar, next match and countdown keep working and only the result and table sensors become unavailable.
 
@@ -38,15 +43,17 @@ If the league pages cannot be read, the calendar, next match and countdown keep 
 | Entity | State | Attributes |
 |---|---|---|
 | `calendar.<team>_matches` | next match | all matches via the calendar |
-| `sensor.<team>_next_match` | start time | `opponent`, `home`, `venue`, `address`, `match_number`, `league`, `end` |
+| `sensor.<team>_next_match` | start time | `opponent`, `home`, `venue`, `address`, `match_number`, `league`, `end`, and if the teams have met before this season `previous_outcome`, `previous_score`, `previous_goals`, `previous_home`, `previous_date` |
 | `sensor.<team>_countdown` | minutes (0 while running) | |
 | `binary_sensor.<team>_match_today` | on from midnight of the match day until it ends | `start`, `opponent`, `home`, `venue` |
-| `sensor.<team>_last_result` | `win`, `draw`, `loss` | `score` (points), `opponent`, `home`, `date`, `scored_points`, `conceded_points`, and when known `goals`, `half_time`, `goals_scored`, `goals_conceded` |
+| `sensor.<team>_last_result` | `win`, `draw`, `loss` | `score` (points), `opponent`, `home`, `date`, `scored_points`, `conceded_points`, `walkover`, and when known `goals`, `half_time`, `goals_scored`, `goals_conceded` |
+| `sensor.<team>_form` | last five results, oldest first, e.g. `WWLDW` | `results`, `wins`, `draws`, `losses`, `streak_type`, `streak_length` |
+| `event.<team>_match_changes` | time of the last change | `event_type` (`added`, `rescheduled`, `cancelled`, `result`) and the data of the change |
 | `sensor.<team>_table_position` | rank | `played`, `won`, `drawn`, `lost`, `points`, `teams`, `table` (every row), and when all reports are known `goals_for`, `goals_against`, `goal_difference` |
 
 ### Event data
 
-`nuliga_match_changed` carries `entry_id`, `change` (`added`, `rescheduled`, `cancelled` or `result`), `number`, `home`, `away`, `opponent` and `team_is_home`. Rescheduled matches add `start` and `previous_start`, results add `score`, `outcome` and, if the report is online, `goals` and `half_time`. Results of other teams in the league do not fire events.
+`nuliga_match_changed` carries `entry_id`, `change` (`added`, `rescheduled`, `cancelled` or `result`), `number`, `home`, `away`, `opponent` and `team_is_home`. Rescheduled matches add `start` and `previous_start`, results add `score`, `outcome` and, if the report is online, `goals` and `half_time`. Results of other teams in the league do not fire events. The event entity carries the same data. The blueprints use the bus event, which keeps working.
 
 ### Blueprints
 
@@ -57,6 +64,10 @@ If the league pages cannot be read, the calendar, next match and countdown keep 
 | Schedule change | Runs your action when a match is added, rescheduled or cancelled | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FStefanRiese%2Fha-nuliga%2Fblob%2Fmaster%2Fblueprints%2Fautomation%2Fnuliga%2Fschedule_change_notification.yaml) |
 
 Each blueprint lets you pick the action (for example a mobile notification) and gives it variables such as `text`, `opponent` and `home`; the blueprint's description lists them.
+
+### Dashboard
+
+[docs/dashboard.yaml](docs/dashboard.yaml) is a ready-made dashboard view with standard cards only: countdown, match today and table position tiles, the next match with the first-round result, form as coloured dots, the league table with your team in bold, the calendar and a change log. The instructions are at the top of the file; the only thing to change is the entity prefix. It is tested against the real entities, so it stays in step with the integration.
 
 ## Where the data comes from
 

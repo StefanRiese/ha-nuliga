@@ -73,11 +73,29 @@
       },
       "countdown": {
         "name": "Countdown"
+      },
+      "form": {
+        "name": "Form"
       }
     },
     "binary_sensor": {
       "match_today": {
         "name": "Spiel heute"
+      }
+    },
+    "event": {
+      "match_change": {
+        "name": "Spieländerungen",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "added": "Spiel hinzugefügt",
+              "rescheduled": "Spiel verlegt",
+              "cancelled": "Spiel abgesagt",
+              "result": "Ergebnis"
+            }
+          }
+        }
       }
     }
   },

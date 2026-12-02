@@ -1,4 +1,5 @@
 from dataclasses import replace
+from datetime import timedelta
 from unittest.mock import patch
 
 from homeassistant.config_entries import SOURCE_USER
@@ -154,6 +155,8 @@ async def test_entities(hass: HomeAssistant, portal) -> None:
         "countdown",
         "match_today",
         "last_result",
+        "form",
+        "match_change",
         "table_rank",
     }
 
@@ -202,8 +205,9 @@ async def test_goals_are_read_once_and_survive_restart(hass: HomeAssistant, port
     played = [
         r
         for r in entry.runtime_data.data.results
-        if r.played and "TuS Griesheim" in (r.home, r.away)
+        if r.played and not r.walkover and "TuS Griesheim" in (r.home, r.away)
     ]
+    assert len(played) == 6  # the seventh match was a walkover: it has no report
     assert report_calls(portal) == len(played)
 
     last = hass.states.get(ids["last_result"])
@@ -303,3 +307,66 @@ async def test_new_result_fires_event(hass: HomeAssistant, portal) -> None:
     assert events[0].data["opponent"] == results[ours].away
     assert events[0].data["goals"] == "22:18"  # report read in the same refresh
     assert events[0].data["entry_id"] == entry.entry_id
+
+
+# --- form, previous meeting, event entity --------------------------------------------
+
+
+async def test_form_sensor(hass: HomeAssistant, portal) -> None:
+    entry = await setup(hass)
+    state = hass.states.get(entity_ids(hass)["form"])
+    letters = state.state
+    assert 1 <= len(letters) <= 5 and set(letters) <= set("WDL")
+    attributes = state.attributes
+    assert len(attributes["results"]) == len(letters)
+    assert attributes["wins"] + attributes["draws"] + attributes["losses"] == len(letters)
+    assert attributes["streak_type"] == attributes["results"][-1]
+    assert 1 <= attributes["streak_length"] <= len(letters)
+    # the rank table agrees: the record over the whole season is 3 wins and 4 losses
+    played = [r for r in entry.runtime_data.data.results if r.played and "TuS Griesheim" in (r.home, r.away)]
+    assert len(played) == 7  # includes a walkover (SV Erbach did not show up)
+
+
+async def test_next_match_shows_the_first_round(hass: HomeAssistant, portal, freezer) -> None:
+    entry = await setup(hass)
+    ids = entity_ids(hass)
+    coordinator = entry.runtime_data
+    # first match against this opponent: nothing to show
+    assert "previous_outcome" not in hass.states.get(ids["next_match"]).attributes
+
+    opponent = "JSGmE Zwingenberg/Alsbach"
+    return_game = sorted(
+        (m for m in coordinator.data.meetings if m.involves(opponent)), key=lambda m: m.start
+    )[1]
+    freezer.move_to(return_game.start - timedelta(hours=1))
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+    attributes = hass.states.get(ids["next_match"]).attributes
+    assert attributes["opponent"] == opponent
+    assert attributes["previous_outcome"] == "win"  # 2:0 at home in September
+    assert attributes["previous_score"] == "2:0"
+    assert attributes["previous_home"] is True
+    assert attributes["previous_goals"] == "22:18"
+    assert attributes["previous_date"].startswith("2026-09-13")
+
+
+async def test_event_entity_reports_changes(hass: HomeAssistant, portal) -> None:
+    entry = await setup(hass)
+    entity_id = entity_ids(hass)["match_change"]
+    assert hass.states.get(entity_id).state == "unknown"  # nothing has changed yet
+    coordinator = entry.runtime_data
+
+    results = list(coordinator.data.results)
+    ours = next(i for i, r in enumerate(results) if not r.played and r.home == "TuS Griesheim")
+    results[ours] = replace(results[ours], home_points=0, away_points=2, report_id="1")
+    with patch.object(coordinator.api, "schedule", return_value=results):
+        await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    state = hass.states.get(entity_id)
+    assert state.state != "unknown"
+    assert state.attributes["event_type"] == "result"
+    assert state.attributes["outcome"] == "loss"
+    assert state.attributes["opponent"] == results[ours].away
+    assert state.attributes["event_types"] == ["added", "rescheduled", "cancelled", "result"]
+    assert "change" not in state.attributes and "entry_id" not in state.attributes

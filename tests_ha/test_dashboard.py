@@ -1,0 +1,80 @@
+"""The dashboard example in docs/ must keep working with the real entities."""
+
+import re
+from pathlib import Path
+
+import pytest
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.template import Template
+from homeassistant.util.yaml import load_yaml
+
+from .test_integration import entity_ids, setup
+
+DASHBOARD = Path(__file__).parent.parent / "docs" / "dashboard.yaml"
+PREFIX = "tus_griesheim_mannliche_jugend_e"
+
+
+def cards() -> list[dict]:
+    view = load_yaml(str(DASHBOARD))["views"][0]
+    found = []
+    for card in view["cards"]:
+        found.extend(card.get("cards", [card]))
+    return found
+
+
+def test_dashboard_file_is_well_formed() -> None:
+    data = load_yaml(str(DASHBOARD))
+    assert data["title"] and data["views"][0]["path"] == "handball"
+    assert {c["type"] for c in cards()} == {"tile", "markdown", "calendar", "logbook"}
+
+
+async def test_every_entity_in_the_dashboard_exists(hass: HomeAssistant, portal) -> None:
+    await setup(hass)
+    text = DASHBOARD.read_text(encoding="utf-8")
+    mentioned = set(re.findall(r"\b(?:sensor|binary_sensor|calendar|event)\.%s_\w+" % PREFIX, text))
+    assert len(mentioned) == 8
+    existing = {state.entity_id for state in hass.states.async_all()}
+    assert mentioned <= existing, mentioned - existing
+    assert len(entity_ids(hass)) == 8  # nothing the dashboard does not know about is missing
+
+
+async def test_markdown_cards_render(hass: HomeAssistant, portal) -> None:
+    await setup(hass)
+    rendered = {
+        card["title"]: Template(card["content"], hass).async_render(parse_result=False).strip()
+        for card in cards()
+        if card["type"] == "markdown"
+    }
+    assert set(rendered) == {"Next match", "Form and last result", "Table"}
+
+    assert "Away** against **TG Eberstadt II" in rendered["Next match"]
+    assert "Sunday, 06.12. at 10:00" in rendered["Next match"]
+    assert "Hirtengrundhalle Eberstadt" in rendered["Next match"]
+
+    form = rendered["Form and last result"]
+    assert set(form.splitlines()[0]) <= set("🟢🟡🔴") and form.splitlines()[0]
+    assert "Last match:" in form and "against" in form
+
+    lines = rendered["Table"].splitlines()
+    assert lines[0].startswith("| # | Team") and lines[1].startswith("|--:|")
+    rows = lines[2:]
+    assert len(rows) == 8
+    assert "**TuS Griesheim**" in rows[4] and rows[4].startswith("| 5 |")  # only our row is bold
+    assert sum("**" in row for row in rows) == 1
+
+
+async def test_next_match_card_shows_the_first_round(hass: HomeAssistant, portal, freezer) -> None:
+    from datetime import timedelta
+
+    entry = await setup(hass)
+    opponent = "JSGmE Zwingenberg/Alsbach"
+    return_game = sorted(
+        (m for m in entry.runtime_data.data.meetings if m.involves(opponent)),
+        key=lambda m: m.start,
+    )[1]
+    freezer.move_to(return_game.start - timedelta(hours=1))
+    entry.runtime_data.async_update_listeners()
+    await hass.async_block_till_done()
+    card = next(c for c in cards() if c.get("title") == "Next match")
+    text = Template(card["content"], hass).async_render(parse_result=False)
+    assert "First round: win" in text and "22:18" in text

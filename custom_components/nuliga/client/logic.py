@@ -95,15 +95,16 @@ def detect_changes(
             or (previous.home_points, previous.away_points)
             != (result.home_points, result.away_points)
         ):
-            changes.append(
-                {
-                    "number": result.number,
-                    "home": result.home,
-                    "away": result.away,
-                    "change": "result",
-                    "score": f"{result.home_points}:{result.away_points}",
-                }
-            )
+            change = {
+                "number": result.number,
+                "home": result.home,
+                "away": result.away,
+                "change": "result",
+                "score": f"{result.home_points}:{result.away_points}",
+            }
+            if result.walkover:
+                change["walkover"] = True
+            changes.append(change)
     return changes
 
 
@@ -117,7 +118,8 @@ def goals_of(result: Result, goals: dict[str, Goals], team: str) -> tuple[int, i
 
 def goal_totals(results: list[Result], goals: dict[str, Goals], team: str) -> dict | None:
     """Goals scored and conceded over all played matches, only if every report is known."""
-    played = [r for r in results if r.played and team in (r.home, r.away)]
+    # a walkover has no match report and so no goals; it does not block the totals
+    played = [r for r in results if r.played and not r.walkover and team in (r.home, r.away)]
     pairs = [goals_of(r, goals, team) for r in played]
     if not played or any(p is None for p in pairs):
         return None
@@ -146,3 +148,37 @@ def minutes_until(meeting: Meeting, now: datetime) -> int:
     """Whole minutes to the start; 0 while the match is running."""
     seconds = (meeting.start - now).total_seconds()
     return max(0, int(seconds // 60))
+
+
+def form(results: list[Result], team: str, count: int = 5) -> list[str]:
+    """Outcomes of the last ``count`` played matches of ``team``, oldest first."""
+    played = sorted(
+        (r for r in results if r.played and r.start is not None and team in (r.home, r.away)),
+        key=lambda r: r.start,
+    )
+    return [outcome(r, team) for r in played][-count:]
+
+
+def streak(outcomes: list[str]) -> tuple[str | None, int]:
+    """The outcome of the latest match and how many in a row ended that way."""
+    if not outcomes:
+        return None, 0
+    length = 0
+    for item in reversed(outcomes):
+        if item != outcomes[-1]:
+            break
+        length += 1
+    return outcomes[-1], length
+
+
+def previous_meeting(
+    results: list[Result], team: str, opponent: str, before: datetime
+) -> Result | None:
+    """The latest played match of the two teams before ``before`` (the first round)."""
+    pair = {team, opponent}
+    earlier = [
+        r
+        for r in results
+        if r.played and r.start is not None and r.start < before and {r.home, r.away} == pair
+    ]
+    return max(earlier, key=lambda r: r.start, default=None)

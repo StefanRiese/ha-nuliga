@@ -9,7 +9,17 @@ from urllib.parse import parse_qs, urlparse
 from bs4 import BeautifulSoup
 
 from .ics import TZ
-from .models import ClubHit, ClubTeam, Goals, GroupTeam, Result, StandingsRow, TeamPortrait
+from .models import (
+    WALKOVER_POINTS,
+    WITHDRAWN,
+    ClubHit,
+    ClubTeam,
+    Goals,
+    GroupTeam,
+    Result,
+    StandingsRow,
+    TeamPortrait,
+)
 
 MAX_HTML_BYTES = 3_000_000
 _SCORE = re.compile(r"^(\d+):(\d+)$")
@@ -66,6 +76,14 @@ def parse_schedule(html: str) -> list[Result]:
             report_id = parse_qs(urlparse(score_link["href"]).query).get(
                 "meeting", [None]
             )[0]
+        home_points = int(score[1]) if score else None
+        away_points = int(score[2]) if score else None
+        status = None
+        if score is None:
+            code = _text(cells[7])
+            if code in WALKOVER_POINTS or code in WITHDRAWN:
+                status = code
+                home_points, away_points = WALKOVER_POINTS.get(code, (None, None))
         results.append(
             Result(
                 number=int(number),
@@ -73,10 +91,11 @@ def parse_schedule(html: str) -> list[Result]:
                 venue_code=_text(cells[3]),
                 home=_text(cells[5]),
                 away=_text(cells[6]),
-                home_points=int(score[1]) if score else None,
-                away_points=int(score[2]) if score else None,
+                home_points=home_points,
+                away_points=away_points,
                 rescheduled=bool(time_match and time_match[2]),
                 report_id=report_id,
+                status=status,
             )
         )
     return results

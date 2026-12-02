@@ -73,11 +73,29 @@
       },
       "countdown": {
         "name": "Countdown"
+      },
+      "form": {
+        "name": "Form"
       }
     },
     "binary_sensor": {
       "match_today": {
         "name": "Match today"
+      }
+    },
+    "event": {
+      "match_change": {
+        "name": "Match changes",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "added": "Match added",
+              "rescheduled": "Match rescheduled",
+              "cancelled": "Match cancelled",
+              "result": "Result"
+            }
+          }
+        }
       }
     }
   },

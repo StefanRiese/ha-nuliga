@@ -1,0 +1,29 @@
+# nuLiga data sources (handball, HHV portal)
+
+Verified 2026-12-02 against `hhv-handball.liga.nu`. All of this is public and needs no login.
+
+| Source | URL pattern | Gives | Used for |
+|---|---|---|---|
+| Team iCal feed | `/cgi-bin/WebObjects/nuLigaHBDE.woa/wa/getTeamMeetingsWebcal?teamid=<id>&token=<t>` | All matches of one team: time, teams, hall, address, match no., status. `Cache-Control: max-age=900`. | Calendar, next match |
+| League page | `.../groupPage?championship=<c>&group=<g>` | Standings table + current schedule | Table position |
+| Full schedule | `.../groupPage?displayTyp=vorrunde&displayDetail=meetings&championship=<c>&group=<g>` | Every match of the group with league points (e.g. `2:0`) | Results |
+| Team page | `.../teamPortrait?teamtable=<tt>&championship=<c>&group=<g>` | Contains the "Kalender herunterladen" link (iCal URL with `teamid` and `token`) | Discovering the iCal URL |
+| Club page | `.../clubTeams?club=<id>` | All teams of a club with their group IDs | Setup flow |
+
+Notes:
+- The iCal `token` is shown on the public team page, so it is not a secret, but it is still kept out of logs.
+- The iCal feed has **no results**. Results come from the schedule HTML.
+- Schedule results are *league points*. Goals (e.g. `22:18`) exist only in the match report (`groupMeetingReport`), which also lists referee and timekeeper names, so the integration does not read it.
+- Date and weekday cells are blank for the 2nd+ match of a day. A time followed by `v` means the match was rescheduled (verlegt).
+- No bot protection was hit on these public pages, unlike spielerplus.de's login.
+- Other federations run the same software on their own `*.liga.nu` portals; the URL path segment (`nuLigaHBDE`) differs per sport.
+
+## The first team
+TuS Griesheim (club 69708, HHV, region Darmstadt), season 2026/27:
+
+| Team | nuLiga name | Group | Teamtable |
+|---|---|---|---|
+| E-Jugend I | männliche Jugend E, Bezirksklasse-Süd | 492433 | 2237065 |
+| E-Jugend II | männliche Jugend E II, 2. Bezirksklasse-Süd | 492349 | not looked up |
+
+nuLiga calls the first team just "männliche Jugend E"; "I" is not part of its name.

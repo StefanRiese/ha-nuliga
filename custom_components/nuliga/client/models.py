@@ -1,0 +1,59 @@
+"""Plain data models, independent of Home Assistant."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+
+
+@dataclass(frozen=True)
+class Meeting:
+    """One match of the team, from the team's iCal feed."""
+
+    uid: str
+    number: int | None
+    league: str
+    home: str
+    away: str
+    start: datetime
+    end: datetime
+    venue: str = ""
+    address: str = ""
+    cancelled: bool = False
+
+    def involves(self, team: str) -> bool:
+        return team in (self.home, self.away)
+
+    def is_home(self, team: str) -> bool:
+        return self.home == team
+
+
+@dataclass(frozen=True)
+class Result:
+    """A row of the league schedule page. Points are league points (e.g. 2:0)."""
+
+    number: int
+    start: datetime | None
+    venue_code: str
+    home: str
+    away: str
+    home_points: int | None
+    away_points: int | None
+    rescheduled: bool = False
+    report_id: str | None = None
+
+    @property
+    def played(self) -> bool:
+        return self.home_points is not None
+
+
+@dataclass(frozen=True)
+class StandingsRow:
+    rank: int
+    team: str
+    played: int
+    won: int
+    drawn: int
+    lost: int
+    points_for: int
+    points_against: int

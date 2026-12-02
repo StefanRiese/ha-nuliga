@@ -1,3 +1,4 @@
+import asyncio
 import shutil
 from pathlib import Path
 
@@ -156,3 +157,148 @@ async def test_match_reminder(hass: HomeAssistant, tmp_path, freezer) -> None:
 
     # newer Home Assistant versions fail a test that leaves a template trigger running
     await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)
+
+
+# --- time to leave -------------------------------------------------------------------
+
+AWAY = {
+    "opponent": "TG Eberstadt II",
+    "home": False,
+    "venue": "Hirtengrundhalle Eberstadt (18122)",
+    "address": "Am Hirtengrund 14, 64297 Darmstadt",
+}
+MATCH = "sensor.team_next_match"
+
+
+def fake_google(hass: HomeAssistant, minutes: int | None, fail: bool = False) -> list:
+    """Stand in for the Google Maps Travel Time action and record its calls."""
+    from homeassistant.core import ServiceCall, SupportsResponse
+    from homeassistant.exceptions import HomeAssistantError
+
+    calls: list = []
+
+    async def handler(call: ServiceCall):
+        calls.append(dict(call.data))
+        if fail:
+            raise HomeAssistantError("Routes API disabled")
+        return {"routes": [{"duration": minutes * 60, "distance_meters": 30000}]}
+
+    hass.services.async_register(
+        "google_travel_time", "get_travel_times", handler, supports_response=SupportsResponse.ONLY
+    )
+    return calls
+
+
+LEAVE = {
+    "next_match": MATCH,
+    "travel_time_entry": "abc123",
+    "origin": "zone.home",
+    "arrive_early": 30,
+    "check_before": 180,
+    "fallback_minutes": 45,
+}
+
+
+async def settle(hass: HomeAssistant) -> None:
+    """Let pending work run. ``async_block_till_done`` would wait for a running delay."""
+    for _ in range(20):
+        await asyncio.sleep(0)
+
+
+async def tick(hass: HomeAssistant, freezer, when: str) -> None:
+    freezer.move_to(when)
+    async_fire_time_changed(hass)
+    await settle(hass)
+
+
+async def stop(hass: HomeAssistant) -> None:
+    await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)
+
+
+async def test_leave_for_match_waits_until_the_time_to_leave(
+    hass: HomeAssistant, tmp_path, freezer
+) -> None:
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    install(hass, tmp_path)
+    seen = collect(hass)
+    calls = fake_google(hass, 40)
+    freezer.move_to("2026-12-06 06:00:00+01:00")  # 4 hours before the 10:00 start
+    hass.states.async_set(MATCH, "2026-12-06T09:00:00+00:00", AWAY)
+    await use(hass, "leave_for_match.yaml", LEAVE)
+    assert calls == [] and seen == []  # too early to ask
+
+    await tick(hass, freezer, "2026-12-06 07:30:00+01:00")  # inside the 3 hour window
+
+    assert len(calls) == 1
+    assert calls[0]["origin"] == "zone.home"
+    assert calls[0]["destination"] == (
+        "Hirtengrundhalle Eberstadt (18122), Am Hirtengrund 14, 64297 Darmstadt"
+    )
+    assert calls[0]["mode"] == "driving" and calls[0]["config_entry_id"] == "abc123"
+    assert seen == []  # 40 min drive + 30 min early: leave at 08:50, not yet
+
+    await tick(hass, freezer, "2026-12-06 08:49:00+01:00")
+    assert seen == []
+    await tick(hass, freezer, "2026-12-06 08:50:30+01:00")
+    assert len(seen) == 1
+    assert " ".join(seen[0]["text"].split()) == (
+        "Leave at 08:50 for the match against TG Eberstadt II (10:00, "
+        "Hirtengrundhalle Eberstadt (18122), Am Hirtengrund 14, 64297 Darmstadt). "
+        "The drive takes about 40 minutes."
+    )
+    assert len(calls) == 1  # Google is asked once, not every minute
+    await stop(hass)
+
+
+async def test_leave_for_match_skips_home_matches(hass: HomeAssistant, tmp_path, freezer) -> None:
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    install(hass, tmp_path)
+    seen = collect(hass)
+    calls = fake_google(hass, 40)
+    freezer.move_to("2026-12-06 07:30:00+01:00")
+    hass.states.async_set(MATCH, "2026-12-06T09:00:00+00:00", {**AWAY, "home": True})
+    await use(hass, "leave_for_match.yaml", LEAVE)
+    await tick(hass, freezer, "2026-12-06 09:30:00+01:00")
+    assert calls == [] and seen == []
+    await stop(hass)
+
+
+async def test_leave_for_match_uses_the_fallback_when_google_fails(
+    hass: HomeAssistant, tmp_path, freezer
+) -> None:
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    install(hass, tmp_path)
+    seen = collect(hass)
+    calls = fake_google(hass, 0, fail=True)
+    freezer.move_to("2026-12-06 06:00:00+01:00")
+    hass.states.async_set(MATCH, "2026-12-06T09:00:00+00:00", AWAY)
+    await use(hass, "leave_for_match.yaml", {**LEAVE, "fallback_minutes": 60})
+    await tick(hass, freezer, "2026-12-06 07:30:00+01:00")
+    await settle(hass)
+    assert len(calls) == 1
+    await tick(hass, freezer, "2026-12-06 08:30:30+01:00")  # 10:00 - 30 - 60 min
+    assert len(seen) == 1
+    assert "Leave at 08:30" in seen[0]["text"] and "about 60 minutes" in seen[0]["text"]
+    await stop(hass)
+
+
+async def test_leave_for_match_follows_a_rescheduled_match(
+    hass: HomeAssistant, tmp_path, freezer
+) -> None:
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    install(hass, tmp_path)
+    seen = collect(hass)
+    fake_google(hass, 40)
+    freezer.move_to("2026-12-06 06:00:00+01:00")
+    hass.states.async_set(MATCH, "2026-12-06T09:00:00+00:00", AWAY)  # 10:00
+    await use(hass, "leave_for_match.yaml", LEAVE)
+    await tick(hass, freezer, "2026-12-06 07:30:00+01:00")
+    await settle(hass)
+
+    hass.states.async_set(MATCH, "2026-12-06T10:00:00+00:00", AWAY)  # moved to 11:00
+    await settle(hass)
+    await tick(hass, freezer, "2026-12-06 08:51:00+01:00")  # the old time to leave
+    assert seen == []
+    await tick(hass, freezer, "2026-12-06 09:50:30+01:00")  # 11:00 - 30 - 40 min
+    assert len(seen) == 1 and "Leave at 09:50" in seen[0]["text"]
+    await stop(hass)

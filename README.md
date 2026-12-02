@@ -32,7 +32,7 @@ First target is handball on the Hessian federation (HHV) portal, starting with *
 - **Update intervals**: choose how often the portal is asked, and a shorter interval for match days (**Configure** on the integration). The shortest allowed interval is 5 minutes.
 - **Match changes** as a Home Assistant event entity: pick it as a trigger in the automation editor, no YAML needed.
 - **Change events**: `nuliga_match_changed` fires when a match is added, rescheduled or cancelled, or when your team's result appears. Changes are detected on each poll, every 30 minutes.
-- **Blueprints** for a match reminder, result messages and schedule-change alerts, see [below](#blueprints).
+- **Blueprints** for a match reminder, result messages, schedule-change alerts and a "time to leave" alert that uses the drive time to the hall, see [below](#blueprints).
 - **New season**: when the season is over, a repair notice reminds you to use **Reconfigure** to point the team at its new league. Entities and history stay.
 - **Several teams**: add the integration once per team.
 
@@ -70,6 +70,7 @@ Open **Settings → Devices & services → nuLiga**, choose **Configure** on the
 | Match reminder | Runs your action a set time before the next match | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FStefanRiese%2Fha-nuliga%2Fblob%2Fmaster%2Fblueprints%2Fautomation%2Fnuliga%2Fmatch_reminder.yaml) |
 | Result notification | Runs your action when a result appears, for example "Win 22:18 against TG Biblis" | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FStefanRiese%2Fha-nuliga%2Fblob%2Fmaster%2Fblueprints%2Fautomation%2Fnuliga%2Fresult_notification.yaml) |
 | Schedule change | Runs your action when a match is added, rescheduled or cancelled | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FStefanRiese%2Fha-nuliga%2Fblob%2Fmaster%2Fblueprints%2Fautomation%2Fnuliga%2Fschedule_change_notification.yaml) |
+| Time to leave | Asks Google Maps how long the drive to the hall takes and runs your action at the time you have to leave, for example "Leave at 08:50, the drive takes about 40 minutes". Needs the Google Maps Travel Time integration for its API key. Away matches only by default | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FStefanRiese%2Fha-nuliga%2Fblob%2Fmaster%2Fblueprints%2Fautomation%2Fnuliga%2Fleave_for_match.yaml) |
 
 Each blueprint lets you pick the action (for example a mobile notification) and gives it variables such as `text`, `opponent` and `home`; the blueprint's description lists them.
 

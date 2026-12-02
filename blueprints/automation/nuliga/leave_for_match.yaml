@@ -1,0 +1,161 @@
+blueprint:
+  name: nuLiga time to leave for the match
+  description: >-
+    Asks Google Maps how long the drive to the hall takes, shortly before the
+    next match, and runs your action at the time you have to leave. Needs the
+    "Google Maps Travel Time" integration (its API key is used, its own
+    sensors are not). By default only away matches are used.
+  domain: automation
+  source_url: https://github.com/StefanRiese/ha-nuliga/blob/master/blueprints/automation/nuliga/leave_for_match.yaml
+  input:
+    next_match:
+      name: Next match sensor
+      description: The "Next match" sensor of your team.
+      selector:
+        entity:
+          filter:
+            - integration: nuliga
+              domain: sensor
+              device_class: timestamp
+    travel_time_entry:
+      name: Google Maps Travel Time
+      description: The Google Maps Travel Time entry whose API key is used.
+      selector:
+        config_entry:
+          integration: google_travel_time
+    origin:
+      name: Start
+      description: >-
+        Where you start: a zone, person or device tracker such as `zone.home`,
+        or an address.
+      default: zone.home
+      selector:
+        text: {}
+    arrive_early:
+      name: Be at the hall this long before the start
+      default: 30
+      selector:
+        number:
+          min: 0
+          max: 180
+          step: 5
+          unit_of_measurement: minutes
+          mode: box
+    check_before:
+      name: Ask for the drive time this long before the start
+      description: >-
+        Must be longer than the drive plus the time above, otherwise the
+        message is late. The drive time is asked once and the action runs at
+        the time you have to leave.
+      default: 180
+      selector:
+        number:
+          min: 30
+          max: 1440
+          step: 15
+          unit_of_measurement: minutes
+          mode: box
+    fallback_minutes:
+      name: Drive time if Google Maps does not answer
+      default: 45
+      selector:
+        number:
+          min: 5
+          max: 600
+          step: 5
+          unit_of_measurement: minutes
+          mode: box
+    traffic_model:
+      name: Traffic estimate
+      default: best_guess
+      selector:
+        select:
+          options:
+            - best_guess
+            - pessimistic
+            - optimistic
+    only_away:
+      name: Only away matches
+      default: true
+      selector:
+        boolean: {}
+    notify:
+      name: Notification
+      description: >-
+        What to do at the time you have to leave. The variables `opponent`,
+        `venue`, `address`, `home` (true or false), `start` and `leave_time`
+        (local time, HH:MM), `travel_minutes` and `text` (a ready-made
+        sentence) are available in templates.
+      selector:
+        action: {}
+
+# A rescheduled match restarts the wait with the new time.
+mode: restart
+max_exceeded: silent
+
+trigger_variables:
+  next_match_entity: !input next_match
+  check_minutes: !input check_before
+
+triggers:
+  - trigger: template
+    value_template: >-
+      {% set start = states(next_match_entity) | as_datetime(none) %}
+      {{ start is not none and 0 < (start - now()).total_seconds() <= check_minutes * 60 }}
+  - trigger: state
+    entity_id: !input next_match
+
+variables:
+  match: !input next_match
+  away_only: !input only_away
+  check_minutes_value: !input check_before
+
+conditions:
+  - condition: template
+    value_template: >-
+      {% set start = states(match) | as_datetime(none) %}
+      {{ start is not none and 0 < (start - now()).total_seconds() <= check_minutes_value * 60 }}
+  - condition: template
+    value_template: "{{ not away_only or state_attr(match, 'home') is false }}"
+  - condition: template
+    value_template: "{{ (state_attr(match, 'address') | default('', true)) | length > 0 }}"
+
+actions:
+  - variables:
+      start_state: "{{ states(match) }}"
+      start_ts: "{{ states(match) | as_timestamp }}"
+      opponent: "{{ state_attr(match, 'opponent') }}"
+      home: "{{ state_attr(match, 'home') }}"
+      venue: "{{ state_attr(match, 'venue') }}"
+      address: "{{ state_attr(match, 'address') }}"
+  - action: google_travel_time.get_travel_times
+    continue_on_error: true
+    response_variable: drive
+    data:
+      config_entry_id: !input travel_time_entry
+      origin: !input origin
+      destination: "{{ venue ~ ', ' ~ address if venue else address }}"
+      mode: driving
+      traffic_model: !input traffic_model
+  - variables:
+      fallback: !input fallback_minutes
+      early: !input arrive_early
+      travel_minutes: >-
+        {% if drive is defined and drive is mapping and drive.routes | default([]) | length > 0 %}
+          {{ (drive.routes[0].duration / 60) | round(0, 'ceil') | int }}
+        {% else %}
+          {{ fallback | int }}
+        {% endif %}
+      leave_ts: "{{ start_ts | float - 60 * ((early | int) + (travel_minutes | int)) }}"
+      leave_time: "{{ leave_ts | float | timestamp_custom('%H:%M') }}"
+      start: "{{ start_ts | float | timestamp_custom('%H:%M') }}"
+      text: >-
+        Leave at {{ leave_time }} for the match against {{ opponent }}
+        ({{ start }}, {{ venue }}, {{ address }}). The drive takes about
+        {{ travel_minutes }} minutes.
+  - delay:
+      seconds: "{{ [leave_ts | float - now().timestamp(), 0] | max | int }}"
+  # The match may have been rescheduled or cancelled while waiting.
+  - condition: template
+    value_template: "{{ states(match) == start_state }}"
+  - sequence: !input notify

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="custom_components/nuliga/brand/logo.svg" alt="nuLiga for Home Assistant" width="420">
+  <img src="branding/logo.svg" alt="nuLiga for Home Assistant" width="420">
 </p>
 
 # ha-nuliga

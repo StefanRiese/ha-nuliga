@@ -5,6 +5,7 @@
 # ha-nuliga
 
 [![CI](https://github.com/StefanRiese/ha-nuliga/actions/workflows/ci.yml/badge.svg)](https://github.com/StefanRiese/ha-nuliga/actions/workflows/ci.yml)
+[![Validate](https://github.com/StefanRiese/ha-nuliga/actions/workflows/validate.yml/badge.svg)](https://github.com/StefanRiese/ha-nuliga/actions/workflows/validate.yml)
 [![Release](https://img.shields.io/github/v/release/StefanRiese/ha-nuliga?include_prereleases&sort=semver)](https://github.com/StefanRiese/ha-nuliga/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![HACS: Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)

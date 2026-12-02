@@ -1,10 +1,8 @@
-import sys
 from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "custom_components" / "nuliga"))
-from client import ParseError, parse_schedule, parse_standings, parse_team_calendar  # noqa: E402
+from nuliga_client import ParseError, parse_schedule, parse_standings, parse_team_calendar  # noqa: E402
 
 FIX = Path(__file__).parent / "fixtures"
 TEAM = "TuS Griesheim"

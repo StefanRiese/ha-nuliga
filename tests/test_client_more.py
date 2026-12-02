@@ -1,11 +1,9 @@
-import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "custom_components" / "nuliga"))
-from client import (  # noqa: E402
+from nuliga_client import (  # noqa: E402
     ParseError,
     parse_club_teams,
     parse_group_teams,
@@ -14,8 +12,8 @@ from client import (  # noqa: E402
     parse_team_calendar,
     parse_team_portrait,
 )
-from client.ics import TZ  # noqa: E402
-from client.logic import (  # noqa: E402
+from nuliga_client.ics import TZ  # noqa: E402
+from nuliga_client.logic import (  # noqa: E402
     detect_changes,
     last_result,
     next_meeting,

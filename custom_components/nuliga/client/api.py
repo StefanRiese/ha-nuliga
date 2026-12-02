@@ -9,7 +9,9 @@ import aiohttp
 
 from .html import (
     MAX_HTML_BYTES,
+    parse_club_search,
     parse_club_teams,
+    parse_federation,
     parse_group_teams,
     parse_report_score,
     parse_schedule,
@@ -72,6 +74,14 @@ class NuLigaApi:
 
     async def _html(self, url: str) -> str:
         return (await self._get(url, MAX_HTML_BYTES)).decode("utf-8", errors="replace")
+
+    async def search_clubs(self, term: str):
+        """Clubs whose name contains ``term`` (the portal's own search)."""
+        federation = parse_federation(await self._html(f"https://{self.host}/"))
+        html = await self._html(
+            self._url("clubSearch", federation=federation, federations=federation, searchFor=term)
+        )
+        return parse_club_search(html)
 
     async def club_teams(self, club: str):
         return parse_club_teams(await self._html(self._url("clubTeams", club=club)))

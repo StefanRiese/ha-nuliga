@@ -8,6 +8,7 @@ Verified 2026-12-02 against `hhv-handball.liga.nu`. All of this is public and ne
 | League page | `.../groupPage?championship=<c>&group=<g>` | Standings table + current schedule | Table position |
 | Full schedule | `.../groupPage?displayTyp=vorrunde&displayDetail=meetings&championship=<c>&group=<g>` | Every match of the group with league points (e.g. `2:0`) | Results |
 | Team page | `.../teamPortrait?teamtable=<tt>&championship=<c>&group=<g>` | Contains the "Kalender herunterladen" link (iCal URL with `teamid` and `token`) | Discovering the iCal URL |
+| Club search | `.../clubSearch?federation=<F>&federations=<F>&searchFor=<name>` (the federation code, e.g. `HHV`, is read from the portal's front page) | Clubs whose name contains the text, with the club id in the link and the federation number in brackets. The result also lists contact persons; those are never read. | Finding the club in the setup flow |
 | Club page | `.../clubTeams?club=<id>` | All teams of a club with their group IDs | Setup flow |
 
 Notes:

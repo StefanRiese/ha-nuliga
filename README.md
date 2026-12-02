@@ -77,7 +77,8 @@ There is no release yet, so install the current version from the repository:
 1. In HACS, open **Custom repositories**, add `https://github.com/StefanRiese/ha-nuliga` and choose **Integration**.
 2. Download **nuLiga** and restart Home Assistant.
 3. Go to **Settings → Devices & services → Add integration → nuLiga**.
-4. Enter the portal of your federation (for example `hhv-handball.liga.nu`) and your club number. The club number is the `club=` value in the address of your club's page on the portal. Then pick your team.
+4. Enter the portal of your federation (for example `hhv-handball.liga.nu`) and your club. Type a part of the club name, such as `Griesheim`, or the club number. If several clubs match, pick yours from the list.
+5. Pick your team from the dropdown. It lists the teams of the club in this season's leagues, for example *männliche Jugend E – Männliche E-Jugend - Bezirksklasse-Süd*. The first team has no number in its name, the second one ends in *II*.
 
 Only handball portals are supported for now.
 

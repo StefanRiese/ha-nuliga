@@ -2,7 +2,9 @@
 
 from .html import (
     ParseError,
+    parse_club_search,
     parse_club_teams,
+    parse_federation,
     parse_group_teams,
     parse_report_score,
     parse_schedule,
@@ -10,10 +12,13 @@ from .html import (
     parse_team_portrait,
 )
 from .ics import parse_team_calendar
-from .models import ClubTeam, Goals, GroupTeam, Meeting, Result, StandingsRow, TeamPortrait
+from .models import ClubHit, ClubTeam, Goals, GroupTeam, Meeting, Result, StandingsRow, TeamPortrait
 
 __all__ = [
+    "ClubHit",
     "ClubTeam",
+    "parse_club_search",
+    "parse_federation",
     "Goals",
     "parse_report_score",
     "GroupTeam",

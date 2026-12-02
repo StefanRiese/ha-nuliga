@@ -3,13 +3,14 @@
     "step": {
       "user": {
         "title": "nuLiga portal and club",
-        "description": "Enter the portal of your federation and the club number. The club number is the `club=` value in the address of your club's page, for example 69708.",
+        "description": "Enter the portal of your federation and your club, either by name (for example Griesheim) or by club number.",
         "data": {
           "portal": "Portal",
-          "club": "Club number"
+          "club": "Club name or number"
         },
         "data_description": {
-          "portal": "Address of your federation's nuLiga portal, for example hhv-handball.liga.nu (handball only for now)."
+          "portal": "Address of your federation's nuLiga portal, for example hhv-handball.liga.nu (handball only for now).",
+          "club": "A part of the name is enough. If you know the club number (the `club=` value in the address of your club's page), you can enter that instead."
         }
       },
       "team": {
@@ -25,12 +26,22 @@
         "data": {
           "teamtable": "Team"
         }
+      },
+      "club": {
+        "title": "Which club?",
+        "description": "Several clubs match. The number in brackets is the club's federation number.",
+        "data": {
+          "club": "Club"
+        }
       }
     },
     "error": {
-      "invalid_input": "Enter a portal such as hhv-handball.liga.nu and a numeric club number.",
+      "invalid_input": "Enter a portal such as hhv-handball.liga.nu and a club name or number.",
       "cannot_connect": "The portal could not be reached.",
-      "club_not_found": "No teams were found for this club number."
+      "club_not_found": "No teams were found for this club number.",
+      "search_too_short": "Enter at least two letters of the club name.",
+      "no_clubs_found": "No club with this name was found on the portal.",
+      "too_many_clubs": "Too many clubs match. Enter more of the name."
     },
     "abort": {
       "already_configured": "This team is already set up.",

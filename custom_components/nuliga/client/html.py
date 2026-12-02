@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlparse
 from bs4 import BeautifulSoup
 
 from .ics import TZ
-from .models import ClubTeam, Goals, GroupTeam, Result, StandingsRow, TeamPortrait
+from .models import ClubHit, ClubTeam, Goals, GroupTeam, Result, StandingsRow, TeamPortrait
 
 MAX_HTML_BYTES = 3_000_000
 _SCORE = re.compile(r"^(\d+):(\d+)$")
@@ -207,3 +207,32 @@ def parse_report_score(html: str) -> Goals:
                 int(half_away) if half_away else None,
             )
     raise ParseError("result not found")
+
+
+_FEDERATION = re.compile(r"[?&]federation=([A-Za-z0-9]+)")
+
+
+def parse_federation(html: str) -> str:
+    """The federation code of a portal (e.g. ``HHV``), needed for club searches."""
+    match = _FEDERATION.search(html)
+    if match is None:
+        raise ParseError("federation not found")
+    return match.group(1)
+
+
+def parse_club_search(html: str) -> list[ClubHit]:
+    """Clubs of a search result. Contact details in the result are never read."""
+    if len(html) > MAX_HTML_BYTES:
+        raise ParseError("page too large")
+    soup = BeautifulSoup(html, "html.parser")
+    hits, seen = [], set()
+    for link in soup.find_all("a", href=re.compile(r"clubInfoDisplay")):
+        club = _query(link["href"]).get("club", [""])[0]
+        name = _text(link)
+        if not club.isdigit() or not name or club in seen:
+            continue
+        seen.add(club)
+        cell = link.find_parent("td")
+        number = re.search(r"\((\d+)\)", _text(cell).replace(name, "", 1)) if cell else None
+        hits.append(ClubHit(name, club, number.group(1) if number else None))
+    return hits

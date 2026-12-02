@@ -7,6 +7,7 @@ The section of a version is used as the release notes for that version. Write en
 ## [Unreleased]
 
 ### Added
+- Club search by name in the setup: type a part of the club name instead of looking up the club number. If several clubs match, you choose from a list. The club number still works.
 - Season rollover: a **Reconfigure** option points a team at its new league without losing entities or history, and a repair notice appears when the season is over (no upcoming match and the last one more than three weeks ago).
 - Real score and half-time score on the last-result sensor, and goals for, goals against and goal difference on the table sensor. They come from the result line of the match report only; referee, timekeeper and scorer data is never read. Each match is read once, a few per refresh, and stored so a restart needs no new requests.
 - Three automation blueprints: match reminder, result notification and schedule change notification.

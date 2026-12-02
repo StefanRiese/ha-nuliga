@@ -3,13 +3,14 @@
     "step": {
       "user": {
         "title": "nuLiga-Portal und Verein",
-        "description": "Gib das Portal deines Verbands und die Vereinsnummer ein. Die Vereinsnummer ist der Wert `club=` in der Adresse der Vereinsseite, zum Beispiel 69708.",
+        "description": "Gib das Portal deines Verbands und deinen Verein ein, entweder mit Namen (zum Beispiel Griesheim) oder mit der Vereinsnummer.",
         "data": {
           "portal": "Portal",
-          "club": "Vereinsnummer"
+          "club": "Vereinsname oder -nummer"
         },
         "data_description": {
-          "portal": "Adresse des nuLiga-Portals deines Verbands, zum Beispiel hhv-handball.liga.nu (vorerst nur Handball)."
+          "portal": "Adresse des nuLiga-Portals deines Verbands, zum Beispiel hhv-handball.liga.nu (vorerst nur Handball).",
+          "club": "Ein Teil des Namens genügt. Wenn du die Vereinsnummer kennst (der Wert `club=` in der Adresse der Vereinsseite), kannst du stattdessen diese eingeben."
         }
       },
       "team": {
@@ -25,12 +26,22 @@
         "data": {
           "teamtable": "Mannschaft"
         }
+      },
+      "club": {
+        "title": "Welcher Verein?",
+        "description": "Mehrere Vereine passen. Die Zahl in Klammern ist die Vereinsnummer des Verbands.",
+        "data": {
+          "club": "Verein"
+        }
       }
     },
     "error": {
-      "invalid_input": "Gib ein Portal wie hhv-handball.liga.nu und eine numerische Vereinsnummer ein.",
+      "invalid_input": "Gib ein Portal wie hhv-handball.liga.nu und einen Vereinsnamen oder eine Vereinsnummer ein.",
       "cannot_connect": "Das Portal ist nicht erreichbar.",
-      "club_not_found": "Für diese Vereinsnummer wurden keine Mannschaften gefunden."
+      "club_not_found": "Für diese Vereinsnummer wurden keine Mannschaften gefunden.",
+      "search_too_short": "Gib mindestens zwei Buchstaben des Vereinsnamens ein.",
+      "no_clubs_found": "Im Portal wurde kein Verein mit diesem Namen gefunden.",
+      "too_many_clubs": "Zu viele Vereine passen. Gib mehr vom Namen ein."
     },
     "abort": {
       "already_configured": "Diese Mannschaft ist bereits eingerichtet.",

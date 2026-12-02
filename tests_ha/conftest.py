@@ -25,6 +25,12 @@ def portal(aioclient_mock):
         return (FIX / name).read_text(encoding="utf-8")
 
     base = rf"https://{re.escape(HOST)}/cgi-bin/WebObjects/nuLigaHBDE\.woa/wa/"
+    aioclient_mock.get(f"https://{HOST}/", text=text("portal_root.html"))
+    for term, page in (("Griesheim", "one"), ("TG", "many"), ("zzzzqq", "none")):
+        aioclient_mock.get(
+            re.compile(base + rf"clubSearch\?.*searchFor={term}$"),
+            text=text(f"club_search_{page}.html"),
+        )
     aioclient_mock.get(re.compile(base + r"clubTeams\?"), text=text("club_teams.html"))
     aioclient_mock.get(re.compile(base + r"teamPortrait\?"), text=text("team_portrait.html"))
     aioclient_mock.get(

@@ -83,6 +83,39 @@ async def test_config_flow(hass: HomeAssistant, portal) -> None:
     assert data[CONF_ICS_URL].startswith("https://hhv-handball.liga.nu/")
 
 
+async def start(hass: HomeAssistant, term: str, portal_name: str = "hhv-handball.liga.nu"):
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"portal": portal_name, "club": term}
+    )
+
+
+async def test_club_search_single_match_goes_straight_to_teams(hass: HomeAssistant, portal) -> None:
+    result = await start(hass, "Griesheim")
+    assert result["step_id"] == "team"
+    assert any(
+        "männliche Jugend E" in o["label"]
+        for o in result["data_schema"].schema["team"].config["options"]
+    )
+
+
+async def test_club_search_several_matches_asks_which(hass: HomeAssistant, portal) -> None:
+    result = await start(hass, "TG")
+    assert result["step_id"] == "club"
+    options = result["data_schema"].schema["club"].config["options"]
+    assert len(options) == 24
+    assert any(o["label"] == "TG Biblis (18107)" for o in options)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"club": options[0]["value"]}
+    )
+    assert result["step_id"] == "team"
+
+
+async def test_club_search_errors(hass: HomeAssistant, portal) -> None:
+    assert (await start(hass, "zzzzqq"))["errors"] == {"base": "no_clubs_found"}
+    assert (await start(hass, "T"))["errors"] == {"base": "search_too_short"}
+
+
 async def test_config_flow_rejects_foreign_portal(hass: HomeAssistant, portal) -> None:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     result = await hass.config_entries.flow.async_configure(

@@ -148,3 +148,26 @@ def test_results_of_other_teams_are_left_out():
     updated = [replace(r, home_points=2, away_points=0) if r is foreign else r for r in results]
     assert detect_changes(meetings, meetings, results, updated, now)[0]["change"] == "result"
     assert detect_changes(meetings, meetings, results, updated, now, TEAM) == []
+
+
+def test_club_search_results():
+    from nuliga_client import ClubHit, parse_club_search, parse_federation
+
+    one = parse_club_search(read("club_search_one.html"))
+    assert one == [ClubHit("TuS Griesheim", "69708", "18130")]
+
+    many = parse_club_search(read("club_search_many.html"))
+    assert len(many) == 24
+    assert len({h.club for h in many}) == 24  # distinct clubs
+    biblis = next(h for h in many if h.name == "TG Biblis")
+    assert (biblis.club.isdigit(), biblis.number) == (True, "18107")
+
+    assert parse_club_search(read("club_search_none.html")) == []
+    assert parse_federation(read("portal_root.html")) == "HHV"
+    with pytest.raises(ParseError):
+        parse_federation("<html><body>no links</body></html>")
+
+
+def test_club_search_keeps_no_contact_data():
+    html = read("club_search_many.html")
+    assert "@" not in html and "encodeEmail" not in html

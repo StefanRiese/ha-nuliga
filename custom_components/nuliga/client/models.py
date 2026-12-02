@@ -90,3 +90,12 @@ class Goals:
     away: int
     half_home: int | None = None
     half_away: int | None = None
+
+
+@dataclass(frozen=True)
+class ClubHit:
+    """A club found by name. ``club`` is the id used in portal URLs."""
+
+    name: str
+    club: str
+    number: str | None = None  # the club's federation number, shown to tell clubs apart

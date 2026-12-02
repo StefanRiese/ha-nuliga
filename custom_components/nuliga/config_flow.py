@@ -9,7 +9,7 @@ from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigFlow, ConfigF
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .client import ClubTeam, GroupTeam, ParseError
+from .client import ClubHit, ClubTeam, GroupTeam, ParseError
 from .client.api import NuLigaApi, NuLigaError, normalize_host, valid_host
 from .const import (
     CONF_CHAMPIONSHIP,
@@ -24,6 +24,9 @@ from .const import (
     DOMAIN,
 )
 
+MAX_CLUB_RESULTS = 50
+MIN_SEARCH_LENGTH = 2
+
 
 class NuLigaConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
@@ -36,32 +39,87 @@ class NuLigaConfigFlow(ConfigFlow, domain=DOMAIN):
         self._selected: ClubTeam | None = None
         self._candidates: dict[str, GroupTeam] = {}
         self._default_team = vol.UNDEFINED
+        self._hits: dict[str, ClubHit] = {}
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Portal and club, given as a number or searched by name."""
         errors: dict[str, str] = {}
         if user_input is not None:
             host = normalize_host(user_input[CONF_PORTAL])
-            club = user_input[CONF_CLUB].strip()
-            if not valid_host(host) or not club.isdigit():
+            term = user_input[CONF_CLUB].strip()
+            self._host = host
+            if not valid_host(host) or not term:
                 errors["base"] = "invalid_input"
+            elif term.isdigit():
+                errors = await self._load_club(term)
+                if not errors:
+                    return await self.async_step_team()
+            elif len(term) < MIN_SEARCH_LENGTH:
+                errors["base"] = "search_too_short"
             else:
                 api = NuLigaApi(async_get_clientsession(self.hass), host)
                 try:
-                    self._club_name, teams = await api.club_teams(club)
-                except NuLigaError:
+                    hits = await api.search_clubs(term)
+                except (NuLigaError, ParseError):
                     errors["base"] = "cannot_connect"
-                except ParseError:
-                    errors["base"] = "club_not_found"
                 else:
-                    self._host, self._club = host, club
-                    self._teams = {f"{t.championship}|{t.group}|{t.label}": t for t in teams}
-                    return await self.async_step_team()
+                    if not hits:
+                        errors["base"] = "no_clubs_found"
+                    elif len(hits) > MAX_CLUB_RESULTS:
+                        errors["base"] = "too_many_clubs"
+                    elif len(hits) == 1:
+                        errors = await self._load_club(hits[0].club)
+                        if not errors:
+                            return await self.async_step_team()
+                    else:
+                        self._hits = {h.club: h for h in hits}
+                        return await self.async_step_club()
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_PORTAL, default=self._host): str,
                     vol.Required(CONF_CLUB, default=self._club): str,
+                }
+            ),
+            errors=errors,
+        )
+
+    async def _load_club(self, club: str) -> dict[str, str]:
+        """Read a club's teams. Returns form errors, empty on success."""
+        api = NuLigaApi(async_get_clientsession(self.hass), self._host)
+        try:
+            self._club_name, teams = await api.club_teams(club)
+        except NuLigaError:
+            return {"base": "cannot_connect"}
+        except ParseError:
+            return {"base": "club_not_found"}
+        self._club = club
+        self._teams = {f"{t.championship}|{t.group}|{t.label}": t for t in teams}
+        return {}
+
+    async def async_step_club(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Several clubs matched the name: choose one."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = await self._load_club(user_input[CONF_CLUB])
+            if not errors:
+                return await self.async_step_team()
+        options = [
+            selector.SelectOptionDict(
+                value=hit.club, label=f"{hit.name} ({hit.number})" if hit.number else hit.name
+            )
+            for hit in self._hits.values()
+        ]
+        return self.async_show_form(
+            step_id="club",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_CLUB): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=options, mode=selector.SelectSelectorMode.DROPDOWN
+                        )
+                    )
                 }
             ),
             errors=errors,

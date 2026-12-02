@@ -6,6 +6,8 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-02
+
 ### Added
 - **Time to leave** blueprint: shortly before an away match it asks Google Maps how long the drive to the hall takes and runs your action at the time you have to leave, for example a phone notification "Leave at 08:50 for the match against TG Eberstadt II, the drive takes about 40 minutes". It follows a rescheduled match and falls back to a fixed drive time if Google Maps does not answer. It needs the Google Maps Travel Time integration for its API key.
 

@@ -2,7 +2,6 @@
 
 [![CI](https://github.com/StefanRiese/ha-nuliga/actions/workflows/ci.yml/badge.svg)](https://github.com/StefanRiese/ha-nuliga/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/StefanRiese/ha-nuliga?include_prereleases&sort=semver)](https://github.com/StefanRiese/ha-nuliga/releases)
-[![Release workflow](https://github.com/StefanRiese/ha-nuliga/actions/workflows/release.yml/badge.svg)](https://github.com/StefanRiese/ha-nuliga/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![HACS: Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.1%2B-18bcf2.svg)](https://www.home-assistant.io)

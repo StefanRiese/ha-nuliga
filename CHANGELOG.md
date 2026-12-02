@@ -7,6 +7,7 @@ The section of a version is used as the release notes for that version. Write en
 ## [Unreleased]
 
 ### Added
+- Logo and icon (light and dark) for Home Assistant, shipped in the integration's `brand` folder.
 - GitHub Actions: tests on every push and pull request, and a release workflow that publishes the changelog section as release notes.
 - Data client for nuLiga handball portals, without any Home Assistant dependency.
 - Parser for the team calendar feed (iCal): matches with teams, hall, address, match number and cancellation status.

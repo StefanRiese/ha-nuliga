@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="custom_components/nuliga/brand/logo.svg" alt="nuLiga for Home Assistant" width="420">
+</p>
+
 # ha-nuliga
 
 [![CI](https://github.com/StefanRiese/ha-nuliga/actions/workflows/ci.yml/badge.svg)](https://github.com/StefanRiese/ha-nuliga/actions/workflows/ci.yml)

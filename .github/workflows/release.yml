@@ -30,5 +30,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           flags=""
-          case "${GITHUB_REF_NAME}" in v0.*|*-*) flags="--prerelease";; esac
+          # Only versions with a suffix such as v0.2.0-beta.1 are pre-releases;
+          # HACS ignores pre-releases and would offer a commit hash instead of a version.
+          case "${GITHUB_REF_NAME}" in *-*) flags="--prerelease";; esac
           gh release create "${GITHUB_REF_NAME}" nuliga.zip --title "${GITHUB_REF_NAME}" --notes-file release-notes.md ${flags}

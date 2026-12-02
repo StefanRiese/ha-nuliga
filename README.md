@@ -112,7 +112,7 @@ python -m pytest tests_ha
 
 The client in `custom_components/nuliga/client` has no Home Assistant imports and is tested with real, trimmed public pages in `tests/fixtures`. Fixtures must not contain personal data.
 
-Releases are described in the [changelog](CHANGELOG.md). Pushing a tag such as `v0.1.0` runs the release workflow: it checks the tag against `manifest.json`, runs the tests and publishes a GitHub release with that version's changelog section as notes (pre-release for `0.x`). To print the notes for a version:
+Releases are described in the [changelog](CHANGELOG.md). Pushing a tag such as `v0.1.0` runs the release workflow: it checks the tag against `manifest.json`, runs the tests and publishes a GitHub release with that version's changelog section as notes (a version with a suffix such as `v0.2.0-beta.1` is marked as pre-release, which HACS hides). To print the notes for a version:
 
 ```
 python scripts/release_notes.py 0.1.0

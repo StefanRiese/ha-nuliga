@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlparse
 from bs4 import BeautifulSoup
 
 from .ics import TZ
-from .models import Result, StandingsRow
+from .models import ClubTeam, GroupTeam, Result, StandingsRow, TeamPortrait
 
 MAX_HTML_BYTES = 3_000_000
 _SCORE = re.compile(r"^(\d+):(\d+)$")
@@ -111,3 +111,71 @@ def parse_standings(html: str) -> list[StandingsRow]:
     if not rows:
         raise ParseError("no standings rows")
     return rows
+
+
+_REGULAR_SEASON = re.compile(r"\d{4}/\d{4}$")
+_SKIP_SECTIONS = ("Freundschaft", "Turnier", "Qualifikation")
+_DATE_PREFIX = re.compile(r"^\d{2}\.\d{2}\.\d{4}")
+
+
+def _query(href: str) -> dict[str, list[str]]:
+    return parse_qs(urlparse(href).query)
+
+
+def parse_club_teams(html: str) -> tuple[str, list[ClubTeam]]:
+    """Club name and its teams in regular-season leagues.
+
+    Friendly matches, tournaments, qualification rounds and tournament-day
+    groups (league name starting with a date) are skipped. The coach column
+    is never read.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    heading = soup.find("h1")
+    club = _text(heading).split("Mannschaften und Ligeneinteilung")[0].strip() if heading else ""
+    table = soup.select_one("table.result-set")
+    if table is None or not club:
+        raise ParseError("club team table not found")
+    teams, section = [], ""
+    for row in table.find_all("tr"):
+        cells = row.find_all("td")
+        if len(cells) == 1:
+            section = _text(cells[0])
+            continue
+        if len(cells) < 2 or not _REGULAR_SEASON.search(section):
+            continue
+        if any(word in section for word in _SKIP_SECTIONS):
+            continue
+        link = cells[1].find("a", href=re.compile(r"groupPage"))
+        label, league = _text(cells[0]), _text(cells[1])
+        if link is None or label == "Mannschaft" or _DATE_PREFIX.match(league):
+            continue
+        query = _query(link["href"])
+        championship, group = query.get("championship", [""])[0], query.get("group", [""])[0]
+        if championship and group.isdigit():
+            teams.append(ClubTeam(label, league, championship, group))
+    if not teams:
+        raise ParseError("no teams found")
+    return club, teams
+
+
+def parse_group_teams(html: str) -> list[GroupTeam]:
+    soup = BeautifulSoup(html, "html.parser")
+    seen, teams = set(), []
+    for link in soup.find_all("a", href=re.compile(r"teamPortrait")):
+        teamtable = _query(link["href"]).get("teamtable", [""])[0]
+        if teamtable.isdigit() and teamtable not in seen:
+            seen.add(teamtable)
+            teams.append(GroupTeam(_text(link), teamtable))
+    if not teams:
+        raise ParseError("no teams on league page")
+    return teams
+
+
+def parse_team_portrait(html: str, host: str) -> TeamPortrait:
+    """The public calendar link of a team. It must stay on the same portal."""
+    soup = BeautifulSoup(html, "html.parser")
+    for link in soup.find_all("a", href=re.compile(r"getTeamMeetingsWebcal")):
+        url = urlparse(link["href"])
+        if url.scheme == "https" and url.netloc == host:
+            return TeamPortrait(link["href"])
+    raise ParseError("calendar link not found")

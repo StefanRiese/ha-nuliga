@@ -7,6 +7,11 @@ The section of a version is used as the release notes for that version. Write en
 ## [Unreleased]
 
 ### Added
+- Home Assistant integration: calendar of all matches, next match, last result and table position per team.
+- Setup in the UI: enter the portal and club number, then pick the team. German and English translations.
+- `nuliga_match_changed` event when a match is added, rescheduled or cancelled, or a result appears.
+- The calendar keeps working when the league pages cannot be read; only the result and table sensors become unavailable.
+- Tests against Home Assistant, plus hassfest and HACS validation in CI.
 - Logo and icon (light and dark) for Home Assistant, shipped in the integration's `brand` folder.
 - GitHub Actions: tests on every push and pull request, and a release workflow that publishes the changelog section as release notes.
 - Data client for nuLiga handball portals, without any Home Assistant dependency.
@@ -18,7 +23,7 @@ The section of a version is used as the release notes for that version. Write en
 - First supported team: TuS Griesheim, male E-Jugend (Bezirksklasse-Süd, season 2026/27).
 
 ### Notes
-- Not installable yet. There is no Home Assistant integration in this version, only the data client.
+- Handball portals only. Install through a HACS custom repository until the first release.
 - Goals are not available because they exist only in match reports, which list referees by name.
 
 [Unreleased]: https://github.com/StefanRiese/ha-nuliga/compare/HEAD

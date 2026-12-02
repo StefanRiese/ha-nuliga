@@ -1,2 +1,15 @@
+from datetime import timedelta
+
 DOMAIN = "nuliga"
-UPDATE_INTERVAL_MINUTES = 30
+UPDATE_INTERVAL = timedelta(minutes=30)
+DEFAULT_PORTAL = "hhv-handball.liga.nu"
+
+CONF_PORTAL = "portal"
+CONF_CLUB = "club"
+CONF_CHAMPIONSHIP = "championship"
+CONF_GROUP = "group"
+CONF_TEAMTABLE = "teamtable"
+CONF_TEAM_NAME = "team_name"
+CONF_ICS_URL = "ics_url"
+
+EVENT_MATCH_CHANGED = f"{DOMAIN}_match_changed"

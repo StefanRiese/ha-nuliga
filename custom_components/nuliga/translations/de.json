@@ -1,0 +1,63 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "nuLiga-Portal und Verein",
+        "description": "Gib das Portal deines Verbands und die Vereinsnummer ein. Die Vereinsnummer ist der Wert `club=` in der Adresse der Vereinsseite, zum Beispiel 69708.",
+        "data": {
+          "portal": "Portal",
+          "club": "Vereinsnummer"
+        },
+        "data_description": {
+          "portal": "Adresse des nuLiga-Portals deines Verbands, zum Beispiel hhv-handball.liga.nu (vorerst nur Handball)."
+        }
+      },
+      "team": {
+        "title": "Mannschaft wählen",
+        "description": "Mannschaften von {club} in den Ligen dieser Saison.",
+        "data": {
+          "team": "Mannschaft"
+        }
+      },
+      "pick": {
+        "title": "Welche Mannschaft ist deine?",
+        "description": "In dieser Liga gibt es mehrere Kandidaten.",
+        "data": {
+          "teamtable": "Mannschaft"
+        }
+      }
+    },
+    "error": {
+      "invalid_input": "Gib ein Portal wie hhv-handball.liga.nu und eine numerische Vereinsnummer ein.",
+      "cannot_connect": "Das Portal ist nicht erreichbar.",
+      "club_not_found": "Für diese Vereinsnummer wurden keine Mannschaften gefunden."
+    },
+    "abort": {
+      "already_configured": "Diese Mannschaft ist bereits eingerichtet.",
+      "no_calendar": "Für diese Mannschaft wurde kein Kalender gefunden."
+    }
+  },
+  "entity": {
+    "calendar": {
+      "matches": {
+        "name": "Spiele"
+      }
+    },
+    "sensor": {
+      "next_match": {
+        "name": "Nächstes Spiel"
+      },
+      "last_result": {
+        "name": "Letztes Ergebnis",
+        "state": {
+          "win": "Sieg",
+          "draw": "Unentschieden",
+          "loss": "Niederlage"
+        }
+      },
+      "table_rank": {
+        "name": "Tabellenplatz"
+      }
+    }
+  }
+}

@@ -57,3 +57,26 @@ class StandingsRow:
     lost: int
     points_for: int
     points_against: int
+
+
+@dataclass(frozen=True)
+class ClubTeam:
+    """A team of a club in a regular-season league (from the club page)."""
+
+    label: str
+    league: str
+    championship: str
+    group: str
+
+
+@dataclass(frozen=True)
+class GroupTeam:
+    """A team listed on a league page; ``teamtable`` identifies it."""
+
+    name: str
+    teamtable: str
+
+
+@dataclass(frozen=True)
+class TeamPortrait:
+    ics_url: str

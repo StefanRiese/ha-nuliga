@@ -6,6 +6,8 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-02
+
 ### Added
 - **Form** sensor: the last five results as `WWLDW`, with wins, draws, losses and the current streak.
 - The next-match sensor shows how the first round against that opponent ended (`previous_outcome`, `previous_score`, `previous_goals`, `previous_home`, `previous_date`).
@@ -41,5 +43,6 @@ First release. Handball portals only; tested with the Hessian handball federatio
 - If the league pages cannot be read, the calendar, next match and countdown keep working; only the result and table sensors become unavailable.
 - Other sports and federations, and options for the poll interval, are planned.
 
-[Unreleased]: https://github.com/StefanRiese/ha-nuliga/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/StefanRiese/ha-nuliga/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/StefanRiese/ha-nuliga/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/StefanRiese/ha-nuliga/releases/tag/v0.1.0

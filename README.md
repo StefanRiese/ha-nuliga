@@ -128,7 +128,7 @@ The client in `custom_components/nuliga/client` has no Home Assistant imports an
 Releases are described in the [changelog](CHANGELOG.md). Pushing a tag such as `v0.1.0` runs the release workflow: it checks the tag against `manifest.json`, runs the tests and publishes a GitHub release with that version's changelog section as notes (a version with a suffix such as `v0.2.0-beta.1` is marked as pre-release, which HACS hides). To print the notes for a version:
 
 ```
-python scripts/release_notes.py 0.1.0
+python scripts/release_notes.py 0.2.0
 ```
 
 ## Contributing

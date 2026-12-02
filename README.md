@@ -6,9 +6,9 @@
 
 [![CI](https://github.com/StefanRiese/ha-nuliga/actions/workflows/ci.yml/badge.svg)](https://github.com/StefanRiese/ha-nuliga/actions/workflows/ci.yml)
 [![Validate](https://github.com/StefanRiese/ha-nuliga/actions/workflows/validate.yml/badge.svg)](https://github.com/StefanRiese/ha-nuliga/actions/workflows/validate.yml)
-[![Release](https://img.shields.io/github/v/release/StefanRiese/ha-nuliga?include_prereleases&sort=semver)](https://github.com/StefanRiese/ha-nuliga/releases)
+[![Release](https://img.shields.io/github/v/release/StefanRiese/ha-nuliga?sort=semver)](https://github.com/StefanRiese/ha-nuliga/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![HACS: Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=StefanRiese&repository=ha-nuliga&category=integration)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.3%2B-18bcf2.svg)](https://www.home-assistant.io)
 [![Status: early release](https://img.shields.io/badge/status-early%20release-orange.svg)](CHANGELOG.md)
 [![Sport: Handball](https://img.shields.io/badge/sport-handball-0f766e.svg)](docs/DATA_SOURCES.md)
@@ -25,7 +25,7 @@ First target is handball on the Hessian federation (HHV) portal, starting with *
 - **Next match** (start time) with opponent, home or away, hall and address as attributes.
 - **Countdown** in minutes to the next match, and **Match today**, handy for match-day automations.
 - **Last result**: win, draw or loss, with the league points (for example `2:0`) and, once the match report is online, the real score (`22:18`) and half-time score.
-- **Form**: the last five results as `WWLDW`, with the current streak.
+- **Form**: the last five results as `WWLDW`, with the current streak, plus a list of every match of the season with opponent and score for a dashboard.
 - **Previous meeting**: the next-match sensor shows how the first round against that opponent ended.
 - **Table position** with the record, points, goals for and against, and the **whole table** as an attribute for a dashboard card.
 - **Match changes** as a Home Assistant event entity: pick it as a trigger in the automation editor, no YAML needed.
@@ -47,7 +47,7 @@ If the league pages cannot be read, the calendar, next match and countdown keep 
 | `sensor.<team>_countdown` | minutes (0 while running) | |
 | `binary_sensor.<team>_match_today` | on from midnight of the match day until it ends | `start`, `opponent`, `home`, `venue` |
 | `sensor.<team>_last_result` | `win`, `draw`, `loss` | `score` (points), `opponent`, `home`, `date`, `scored_points`, `conceded_points`, `walkover`, and when known `goals`, `half_time`, `goals_scored`, `goals_conceded` |
-| `sensor.<team>_form` | last five results, oldest first, e.g. `WWLDW` | `results`, `wins`, `draws`, `losses`, `streak_type`, `streak_length` |
+| `sensor.<team>_form` | last five results, oldest first, e.g. `WWLDW` | `results`, `wins`, `draws`, `losses`, `streak_type`, `streak_length` (these use the last five), `matches` (every played match, oldest first: `outcome`, `opponent`, `home`, `score`, `goals`, `walkover`, `date`) |
 | `event.<team>_match_changes` | time of the last change | `event_type` (`added`, `rescheduled`, `cancelled`, `result`) and the data of the change |
 | `sensor.<team>_table_position` | rank | `played`, `won`, `drawn`, `lost`, `points`, `teams`, `table` (every row), and when all reports are known `goals_for`, `goals_against`, `goal_difference` |
 
@@ -83,15 +83,14 @@ The real score comes from the match report. Only its result line is read: the re
 
 ## Installation
 
-Install it through HACS as a custom repository:
-
 Requires Home Assistant 2026.3 or newer: that is the first version that shows icons shipped inside a custom integration.
 
-1. In HACS, open **Custom repositories**, add `https://github.com/StefanRiese/ha-nuliga` and choose **Integration**.
-2. Download **nuLiga** and restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration → nuLiga**.
-4. Enter the portal of your federation (for example `hhv-handball.liga.nu`) and your club. Type a part of the club name, such as `Griesheim`, or the club number. If several clubs match, pick yours from the list.
-5. Pick your team from the dropdown. It lists the teams of the club in this season's leagues, for example *männliche Jugend E – Männliche E-Jugend - Bezirksklasse-Süd*. The first team has no number in its name, the second one ends in *II*.
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=StefanRiese&repository=ha-nuliga&category=integration)
+
+1. In HACS, search for **nuLiga** and download it, then restart Home Assistant. Until the integration is listed in the HACS store, use the button above, or open **Custom repositories**, add `https://github.com/StefanRiese/ha-nuliga` and choose **Integration**.
+2. Go to **Settings → Devices & services → Add integration → nuLiga**.
+3. Enter the portal of your federation (for example `hhv-handball.liga.nu`) and your club. Type a part of the club name, such as `Griesheim`, or the club number. If several clubs match, pick yours from the list.
+4. Pick your team from the dropdown. It lists the teams of the club in this season's leagues, for example *männliche Jugend E – Männliche E-Jugend - Bezirksklasse-Süd*. The first team has no number in its name, the second one ends in *II*.
 
 Only handball portals are supported for now.
 

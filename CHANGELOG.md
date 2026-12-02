@@ -6,6 +6,12 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-02
+
+### Changed
+- HACS now knows the integration is meant for Germany, Austria and Switzerland, the countries where nuLiga is used.
+- The README lists the new `matches` attribute of the Form sensor and explains the installation through HACS.
+
 ## [0.2.1] - 2026-12-02
 
 ### Added

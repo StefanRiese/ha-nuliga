@@ -150,13 +150,13 @@ def minutes_until(meeting: Meeting, now: datetime) -> int:
     return max(0, int(seconds // 60))
 
 
-def form_results(results: list[Result], team: str, count: int = 5) -> list[Result]:
-    """The last ``count`` played matches of ``team``, oldest first."""
+def form_results(results: list[Result], team: str, count: int | None = 5) -> list[Result]:
+    """The last ``count`` played matches of ``team`` (all if None), oldest first."""
     played = sorted(
         (r for r in results if r.played and r.start is not None and team in (r.home, r.away)),
         key=lambda r: r.start,
     )
-    return played[-count:]
+    return played if count is None else played[-count:]
 
 
 def form(results: list[Result], team: str, count: int = 5) -> list[str]:

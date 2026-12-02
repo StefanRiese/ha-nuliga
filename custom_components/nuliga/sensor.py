@@ -194,7 +194,7 @@ class FormSensor(_Base):
         kind, length = streak(outcomes)
         data = self.coordinator.data
         matches = []
-        for result in form_results(data.results or [], self.team):
+        for result in form_results(data.results or [], self.team, None):
             home = result.home == self.team
             pair = goals_of(result, data.goals, self.team)
             scored, conceded = pair or (

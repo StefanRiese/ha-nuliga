@@ -6,8 +6,10 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-02
+
 ### Added
-- The **Form** sensor now lists each of the last five matches with opponent, home or away, and the score in goals (in league points if no match report is online yet), so a dashboard can show them one by one.
+- The **Form** sensor lists every played match of the season (`matches`) with opponent, home or away, and the score in goals (in league points if no match report is online yet), so a dashboard can show them one by one. The `WWLDW` state, the record and the streak still use the last five matches.
 
 ## [0.2.0] - 2026-12-02
 

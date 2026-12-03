@@ -160,6 +160,7 @@ async def test_entities(hass: HomeAssistant, portal) -> None:
         "table_rank",
         "league",
         "league_week",
+        "refresh",
     }
 
     nxt = hass.states.get(ids["next_match"])
@@ -535,3 +536,44 @@ async def test_league_calendar_lists_other_teams_too(hass: HomeAssistant, portal
         dt_util.parse_datetime("2026-12-01T00:00:00+01:00"),
     )
     assert past and any("League points" in (e.description or "") for e in past)
+
+
+# --- refresh button, diagnostics, league change ---------------------------------
+
+
+async def test_refresh_button_fetches_again(hass: HomeAssistant, portal) -> None:
+    await setup(hass)
+    button = entity_ids(hass)["refresh"]
+    with patch(
+        "custom_components.nuliga.coordinator.NuLigaCoordinator._async_update_data",
+        wraps=None,
+    ) as update:
+        update.return_value = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.data
+        await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+        await hass.async_block_till_done()
+    assert update.called
+
+
+async def test_diagnostics_hide_the_calendar_link(hass: HomeAssistant, portal) -> None:
+    from custom_components.nuliga.diagnostics import async_get_config_entry_diagnostics
+
+    entry = await setup(hass)
+    info = await async_get_config_entry_diagnostics(hass, entry)
+    assert info["entry"][CONF_ICS_URL] == "**REDACTED**"
+    assert "token=" not in str(info)
+    assert info["counts"]["meetings"] > 0
+
+
+async def test_new_league_forgets_old_ranks(hass: HomeAssistant, portal) -> None:
+    entry = await setup(hass)
+    coordinator = entry.runtime_data
+    coordinator.rank_history[99] = 1  # a rank from the old league
+    await coordinator._rank_store.async_save({"99": 1})
+    result = await entry.start_reconfigure_flow(hass)
+    options = result["data_schema"].schema["team"].config["options"]
+    other = next(o["value"] for o in options if o["value"].endswith("|männliche Jugend E II"))
+    await hass.config_entries.flow.async_configure(result["flow_id"], {"team": other})
+    await hass.async_block_till_done()
+    fresh = entry.runtime_data
+    assert fresh is not coordinator
+    assert 99 not in fresh.rank_history

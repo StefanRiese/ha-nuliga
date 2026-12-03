@@ -33,7 +33,7 @@ First target is handball on the Hessian federation (HHV) portal, starting with *
 - **Match changes** as a Home Assistant event entity: pick it as a trigger in the automation editor, no YAML needed.
 - **Change events**: `nuliga_match_changed` fires when a match is added, rescheduled or cancelled, when your team's result appears, or when your team's place or points in the table change. Changes are detected on each poll, every 30 minutes.
 - **Blueprints** for a match reminder, result messages, schedule-change alerts, table-change alerts and a "time to leave" alert that uses the drive time to the hall, see [below](#blueprints).
-- **New season**: when the season is over, a repair notice reminds you to use **Reconfigure** to point the team at its new league. Entities and history stay.
+- **New season**: when the season is over, a repair notice reminds you to use **Reconfigure** to point the team at its new league. Entities, dashboards and automations stay; the remembered goals and table trend start fresh in the new league.
 - **Several teams**: add the integration once per team.
 
 A match decided without playing (a team did not show up, or a ruling) counts like the table counts it, as 2:0 in league points, and is marked `walkover` on the last-result sensor. It has no match report, so it has no goals. A match of a withdrawn team is void and not counted.
@@ -53,7 +53,12 @@ If the league pages cannot be read, the calendar, next match and countdown keep 
 | `event.<team>_match_changes` | time of the last change | `event_type` (`added`, `rescheduled`, `cancelled`, `result`, `table`) and the data of the change |
 | `sensor.<team>_table_position` | rank | `played`, `won`, `drawn`, `lost`, `points`, `teams`, `table` (every row), `points_to_leader`, `team_above`, `points_to_above`, `team_below`, `points_to_below`, `rank_history` (rank after each matchday seen), `rank_change` (places gained, negative if lost), and when all reports are known `goals_for`, `goals_against`, `goal_difference` |
 | `calendar.<team>_league_matches` | next unplayed match of the league | every match of the league; played matches show their league points in the description |
+| `button.<team>_refresh_now` | press to update | asks the portal right away instead of at the next interval (a diagnostic entity) |
 | `sensor.<team>_league_this_week` | number of matches | `week_start`, `matches`: for each `home`, `away`, `start`, `ours`, `played`, `points`, `goals`, `rescheduled` |
+
+### Diagnostics
+
+For a bug report, open **Settings → Devices & services → nuLiga**, choose the three-dot menu of the team and **Download diagnostics**. The file has the counts of matches and table rows, the update interval and recent errors; the private calendar link is removed.
 
 ### Update intervals
 

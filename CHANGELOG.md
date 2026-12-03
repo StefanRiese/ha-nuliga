@@ -6,6 +6,15 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-03
+
+### Added
+- **Refresh now** button: updates the data right away instead of waiting for the next interval, for example just after a match. It is a diagnostic entity, so it is hidden from the default dashboard.
+- **Download diagnostics** on the integration: matches, table rows, update interval and recent errors for a bug report. The private calendar link is removed.
+
+### Fixed
+- **New season**: when you use **Reconfigure** to move a team to a new league, the remembered goals and the table trend of the old league are dropped. Before, the old league's ranks could show up in the trend of the new one.
+
 ## [0.4.0] - 2026-12-02
 
 ### Added

@@ -35,8 +35,9 @@ async def test_every_entity_in_the_dashboard_exists(hass: HomeAssistant, portal)
     assert len(mentioned) == 9
     existing = {state.entity_id for state in hass.states.async_all()}
     assert mentioned <= existing, mentioned - existing
-    # nothing is missing, except the league calendar: a month view of every team is too busy
-    assert {e for e in entity_ids(hass) if e != "league"} == {
+    # nothing is missing, except the league calendar (a month view of every team is
+    # too busy) and the refresh button (a diagnostic entity)
+    assert {e for e in entity_ids(hass) if e not in ("league", "refresh")} == {
         e for e in entity_ids(hass) if entity_ids(hass)[e] in mentioned
     }
 

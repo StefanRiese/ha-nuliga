@@ -9,7 +9,7 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from .coordinator import NuLigaConfigEntry, NuLigaCoordinator
 
-PLATFORMS = ["calendar", "sensor", "binary_sensor", "event"]
+PLATFORMS = ["binary_sensor", "button", "calendar", "event", "sensor"]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: NuLigaConfigEntry) -> bool:

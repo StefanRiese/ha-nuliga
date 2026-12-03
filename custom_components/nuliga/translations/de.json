@@ -104,6 +104,11 @@
           }
         }
       }
+    },
+    "button": {
+      "refresh": {
+        "name": "Jetzt aktualisieren"
+      }
     }
   },
   "issues": {

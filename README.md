@@ -8,12 +8,10 @@
 [![Validate](https://github.com/StefanRiese/ha-nuliga/actions/workflows/validate.yml/badge.svg)](https://github.com/StefanRiese/ha-nuliga/actions/workflows/validate.yml)
 [![Release](https://img.shields.io/github/v/release/StefanRiese/ha-nuliga?sort=semver)](https://github.com/StefanRiese/ha-nuliga/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=StefanRiese&repository=ha-nuliga&category=integration)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.3%2B-18bcf2.svg)](https://www.home-assistant.io)
 [![Status: early release](https://img.shields.io/badge/status-early%20release-orange.svg)](CHANGELOG.md)
 [![Sport: Handball](https://img.shields.io/badge/sport-handball-0f766e.svg)](docs/DATA_SOURCES.md)
-
-**Install:** [add ha-nuliga to HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=StefanRiese&repository=ha-nuliga&category=integration), the community store for Home Assistant integrations.
+[![Open in the HA marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=StefanRiese&repository=ha-nuliga&category=integration)
 
 Your team's next match, latest result and league table from [nuLiga](https://www.nuliga.de) in Home Assistant. No login and no account needed: the integration only reads public league pages and the team's official calendar feed.
 
@@ -104,9 +102,9 @@ The real score comes from the match report. Only its result line is read: the re
 
 Requires Home Assistant 2026.3 or newer: that is the first version that shows icons shipped inside a custom integration.
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=StefanRiese&repository=ha-nuliga&category=integration)
+[![Open in the HA marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=StefanRiese&repository=ha-nuliga&category=integration)
 
-1. In HACS, search for **nuLiga** and download it, then restart Home Assistant. Until the integration is listed in the HACS store, use the button above, or open **Custom repositories**, add `https://github.com/StefanRiese/ha-nuliga` and choose **Integration**.
+1. In the HA marketplace, search for **nuLiga** and download it, then restart Home Assistant. Until the integration is listed in the HA marketplace, use the button above, or open **Custom repositories**, add `https://github.com/StefanRiese/ha-nuliga` and choose **Integration**.
 2. Go to **Settings → Devices & services → Add integration → nuLiga**.
 3. Enter the portal of your federation (for example `hhv-handball.liga.nu`) and your club. Type a part of the club name, such as `Griesheim`, or the club number. If several clubs match, pick yours from the list.
 4. Pick your team from the dropdown. It lists the teams of the club in this season's leagues, for example *männliche Jugend E – Männliche E-Jugend - Bezirksklasse-Süd*. The first team has no number in its name, the second one ends in *II*.
@@ -123,7 +121,7 @@ Only handball portals are supported for now.
 - [x] Real score and goal difference from match reports
 - [x] Blueprints: reminder, results, schedule changes
 - [x] German and English translations
-- [x] CI with Home Assistant tests, hassfest and HACS validation
+- [x] CI with Home Assistant tests, hassfest and HA marketplace validation
 - [x] First release (v0.1.0)
 - [x] Options: update interval, shorter on match days
 - [ ] Tournament days
@@ -144,7 +142,7 @@ python -m pytest tests_ha
 
 The client in `custom_components/nuliga/client` has no Home Assistant imports and is tested with real, trimmed public pages in `tests/fixtures`. Fixtures must not contain personal data.
 
-Releases are described in the [changelog](CHANGELOG.md). Pushing a tag such as `v0.1.0` runs the release workflow: it checks the tag against `manifest.json`, runs the tests and publishes a GitHub release with that version's changelog section as notes (a version with a suffix such as `v0.2.0-beta.1` is marked as pre-release, which HACS hides). To print the notes for a version:
+Releases are described in the [changelog](CHANGELOG.md). Pushing a tag such as `v0.1.0` runs the release workflow: it checks the tag against `manifest.json`, runs the tests and publishes a GitHub release with that version's changelog section as notes (a version with a suffix such as `v0.2.0-beta.1` is marked as pre-release, which the HA marketplace hides). To print the notes for a version:
 
 ```
 python scripts/release_notes.py 0.2.0

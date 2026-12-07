@@ -13,6 +13,8 @@
 [![Status: early release](https://img.shields.io/badge/status-early%20release-orange.svg)](CHANGELOG.md)
 [![Sport: Handball](https://img.shields.io/badge/sport-handball-0f766e.svg)](docs/DATA_SOURCES.md)
 
+**Install:** [add ha-nuliga to HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=StefanRiese&repository=ha-nuliga&category=integration), the community store for Home Assistant integrations.
+
 Your team's next match, latest result and league table from [nuLiga](https://www.nuliga.de) in Home Assistant. No login and no account needed: the integration only reads public league pages and the team's official calendar feed.
 
 First target is handball on the Hessian federation (HHV) portal, starting with **TuS Griesheim, male E-Jugend**. Other nuLiga federations and sports run the same software and should follow.

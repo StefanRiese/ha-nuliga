@@ -80,6 +80,21 @@ views:
           {%- endif %}
 
       - type: markdown
+        title: Opponents
+        content: |
+          {% set icon = {'win': '🟢', 'draw': '🟡', 'loss': '🔴', 'open': '⚪'} %}
+          | # | Opponent | First round | Second round |
+          |--:|---|---|---|
+          {% for o in state_attr('sensor.tus_griesheim_mannliche_jugend_e_opponents', 'opponents') or [] -%}
+          {% macro leg(l) -%}
+          {%- if l is none -%}–{%- else -%}
+          {{ icon[l.outcome] }} {{ 'H' if l.home else 'A' }} {{ l.score if l.score else 'open' }}
+          {%- endif -%}
+          {%- endmacro -%}
+          | {{ o.rank or '' }} | {{ o.opponent }} | {{ leg(o.first) }} | {{ leg(o.second) }} |
+          {% endfor %}
+
+      - type: markdown
         title: League this week
         content: |
           {% for m in state_attr('sensor.tus_griesheim_mannliche_jugend_e_league_this_week', 'matches') or [] -%}

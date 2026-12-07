@@ -73,3 +73,18 @@ def test_table_change_reports_place_and_points() -> None:
     assert table_change(old, points_only, "TuS Griesheim")["places"] == 0
     assert table_change(None, old, "TuS Griesheim") is None
     assert table_change(old, old, "unknown team") is None
+
+
+def test_head_to_head_lists_both_rounds_per_opponent() -> None:
+    from nuliga_client.logic import head_to_head
+
+    results = parse_schedule((FIX / "group_meetings.html").read_text(encoding="utf-8"))
+    rows = head_to_head(results, {}, standings(), "TuS Griesheim")
+    mine = [r for r in results if "TuS Griesheim" in (r.home, r.away)]
+    legs = [leg for row in rows for leg in (row["first"], row["second"]) if leg]
+    assert len(legs) == len(mine)
+    assert [row["rank"] for row in rows] == sorted(row["rank"] for row in rows)
+    assert sum(1 for leg in legs if leg["outcome"] != "open") == sum(r.played for r in mine)
+    for row in rows:
+        if row["first"] and row["second"]:
+            assert row["first"]["date"] <= row["second"]["date"]

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from .models import Goals, Meeting, Result, StandingsRow
+from .models import WITHDRAWN, Goals, Meeting, Result, StandingsRow
 
 
 def next_meeting(meetings: list[Meeting], now: datetime) -> Meeting | None:
@@ -251,3 +251,51 @@ def table_change(
         "previous_points": f"{before.points_for}:{before.points_against}",
         "played": after.played,
     }
+
+
+def head_to_head(
+    results: list[Result],
+    goals: dict[str, Goals],
+    standings: list[StandingsRow],
+    team: str,
+) -> list[dict]:
+    """Per opponent, the first and the second match of the season, played or still open.
+
+    Opponents are ordered by their place in the table. The earlier match of a pair is the
+    first leg (Hinspiel), the later one the second leg (Rückspiel); a leg that is not in the
+    schedule yet is ``None``. Void matches of a withdrawn team are left out.
+    """
+    rank = {row.team: row.rank for row in standings}
+    pairs: dict[str, list[Result]] = {}
+    for r in results:
+        if team in (r.home, r.away) and r.status not in WITHDRAWN:
+            pairs.setdefault(r.away if r.home == team else r.home, []).append(r)
+
+    def leg(r: Result) -> dict:
+        home = r.home == team
+        item = {
+            "outcome": outcome(r, team) or "open",
+            "home": home,
+            "date": r.start.isoformat() if r.start else None,
+            "walkover": r.walkover,
+            "goals": False,
+            "score": None,
+        }
+        if r.played:
+            pair = goals_of(r, goals, team)
+            item["goals"] = pair is not None
+            scored, conceded = pair or (
+                (r.home_points, r.away_points) if home else (r.away_points, r.home_points)
+            )
+            item["score"] = f"{scored}:{conceded}"
+        return item
+
+    rows = []
+    for opponent, matches in pairs.items():
+        matches.sort(key=lambda r: (r.start is None, r.start or datetime.min, r.number))
+        legs = [leg(r) for r in matches[:2]] + [None, None]
+        rows.append(
+            {"opponent": opponent, "rank": rank.get(opponent), "first": legs[0], "second": legs[1]}
+        )
+    rows.sort(key=lambda row: (row["rank"] is None, row["rank"] or 0, row["opponent"]))
+    return rows

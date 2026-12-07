@@ -6,6 +6,11 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-07
+
+### Added
+- **Opponents** sensor: every opponent in table order with the first and second round of the season, each as win, draw or loss with the goals, or still open. The state is the number of matches left to play. The dashboard example has a matching table.
+
 ## [0.5.0] - 2026-12-03
 
 ### Added

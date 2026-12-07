@@ -160,6 +160,7 @@ async def test_entities(hass: HomeAssistant, portal) -> None:
         "table_rank",
         "league",
         "league_week",
+        "opponents",
         "refresh",
     }
 
@@ -577,3 +578,21 @@ async def test_new_league_forgets_old_ranks(hass: HomeAssistant, portal) -> None
     fresh = entry.runtime_data
     assert fresh is not coordinator
     assert 99 not in fresh.rank_history
+
+
+async def test_opponents_sensor(hass: HomeAssistant, portal) -> None:
+    entry = await setup(hass)
+    state = hass.states.get(entity_ids(hass)["opponents"])
+    rows = state.attributes["opponents"]
+    data = entry.runtime_data.data
+    mine = [r for r in data.results if "TuS Griesheim" in (r.home, r.away)]
+    assert len(rows) == len({r.away if r.home == "TuS Griesheim" else r.home for r in mine})
+    legs = [leg for row in rows for leg in (row["first"], row["second"]) if leg]
+    assert len(legs) == len(mine)
+    assert int(state.state) == sum(1 for leg in legs if leg["outcome"] == "open")
+    assert sum(1 for leg in legs if leg["outcome"] != "open") == 7
+    assert [row["rank"] for row in rows] == sorted(row["rank"] for row in rows)
+    for row in rows:
+        first, second = row["first"], row["second"]
+        if first and second and first["date"] and second["date"]:
+            assert first["date"] <= second["date"]

@@ -26,6 +26,7 @@ First target is handball on the Hessian federation (HHV) portal, starting with *
 - **Countdown** in minutes to the next match, and **Match today**, handy for match-day automations.
 - **Last result**: win, draw or loss, with the league points (for example `2:0`) and, once the match report is online, the real score (`22:18`) and half-time score.
 - **Form**: the last five results as `WWLDW`, with the current streak, plus a list of every match of the season with opponent and score for a dashboard.
+- **Opponents**: every opponent with the first and second round of the season, as win, draw or loss with the goals, or still open. The sensor counts the matches left to play.
 - **Previous meeting**: the next-match sensor shows how the first round against that opponent ended.
 - **Table position** with the record, points, goals for and against, the gap to the leader and to the teams above and below, how many places the team gained or lost since the last matchday, and the **whole table** as an attribute for a dashboard card.
 - **League overview**: a second calendar with every match of the league (other teams too) and a **League this week** sensor with all matches of the current match week, for example the results of your rivals.
@@ -54,6 +55,7 @@ If the league pages cannot be read, the calendar, next match and countdown keep 
 | `sensor.<team>_table_position` | rank | `played`, `won`, `drawn`, `lost`, `points`, `teams`, `table` (every row), `points_to_leader`, `team_above`, `points_to_above`, `team_below`, `points_to_below`, `rank_history` (rank after each matchday seen), `rank_change` (places gained, negative if lost), and when all reports are known `goals_for`, `goals_against`, `goal_difference` |
 | `calendar.<team>_league_matches` | next unplayed match of the league | every match of the league; played matches show their league points in the description |
 | `button.<team>_refresh_now` | press to update | asks the portal right away instead of at the next interval (a diagnostic entity) |
+| `sensor.<team>_opponents` | matches still to play | `opponents`: for each opponent in table order `opponent`, `rank`, and `first` and `second` (the round, `null` if not scheduled): `outcome` (`win`, `draw`, `loss`, `open`), `home`, `score` (goals if the report is online, else league points; `null` if open), `goals`, `walkover`, `date` |
 | `sensor.<team>_league_this_week` | number of matches | `week_start`, `matches`: for each `home`, `away`, `start`, `ours`, `played`, `points`, `goals`, `rescheduled` |
 
 ### Diagnostics

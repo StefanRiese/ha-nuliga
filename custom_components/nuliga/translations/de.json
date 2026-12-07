@@ -82,6 +82,9 @@
       },
       "league_week": {
         "name": "Liga diese Woche"
+      },
+      "opponents": {
+        "name": "Gegner"
       }
     },
     "binary_sensor": {

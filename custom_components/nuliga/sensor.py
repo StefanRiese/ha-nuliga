@@ -13,6 +13,7 @@ from .client.logic import (
     form_results,
     goal_totals,
     goals_of,
+    head_to_head,
     last_result,
     minutes_until,
     next_meeting,
@@ -38,6 +39,7 @@ async def async_setup_entry(hass, entry: NuLigaConfigEntry, async_add_entities):
             FormSensor(coordinator),
             TableRankSensor(coordinator),
             LeagueWeekSensor(coordinator),
+            OpponentsSensor(coordinator),
         ]
     )
 
@@ -340,3 +342,34 @@ class LeagueWeekSensor(_Base):
                 for r in matches
             ],
         }
+
+
+class OpponentsSensor(_Base):
+    """Every opponent with the first and second match of the season, played or open."""
+
+    key = "opponents"
+    _attr_icon = "mdi:account-switch"
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.data.results is not None
+
+    def _rows(self):
+        data = self.coordinator.data
+        return head_to_head(data.results or [], data.goals, data.standings or [], self.team)
+
+    @property
+    def native_value(self):
+        """The number of matches still to play."""
+        rows = self._rows()
+        return sum(
+            1
+            for row in rows
+            for leg in (row["first"], row["second"])
+            if leg is not None and leg["outcome"] == "open"
+        )
+
+    @property
+    def extra_state_attributes(self):
+        rows = self._rows()
+        return {"opponents": rows} if rows else None

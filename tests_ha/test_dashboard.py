@@ -32,7 +32,7 @@ async def test_every_entity_in_the_dashboard_exists(hass: HomeAssistant, portal)
     await setup(hass)
     text = DASHBOARD.read_text(encoding="utf-8")
     mentioned = set(re.findall(r"\b(?:sensor|binary_sensor|calendar|event)\.%s_\w+" % PREFIX, text))
-    assert len(mentioned) == 9
+    assert len(mentioned) == 10
     existing = {state.entity_id for state in hass.states.async_all()}
     assert mentioned <= existing, mentioned - existing
     # nothing is missing, except the league calendar (a month view of every team is
@@ -49,7 +49,7 @@ async def test_markdown_cards_render(hass: HomeAssistant, portal) -> None:
         for card in cards()
         if card["type"] == "markdown"
     }
-    assert set(rendered) == {"Next match", "Form", "Table", "League this week"}
+    assert set(rendered) == {"Next match", "Form", "Table", "Opponents", "League this week"}
 
     assert "Away** against **TG Eberstadt II" in rendered["Next match"]
     assert "Sunday, 06.12. at 10:00" in rendered["Next match"]
@@ -69,6 +69,13 @@ async def test_markdown_cards_render(hass: HomeAssistant, portal) -> None:
     assert "since the last matchday" not in rendered["Table"]  # only one matchday seen
     assert "**TuS Griesheim**" in rows[4] and rows[4].startswith("| 5 |")  # only our row is bold
     assert sum("**" in row for row in rows) == 1
+
+    lines = rendered["Opponents"].splitlines()
+    assert lines[0].startswith("| # | Opponent") and lines[1].startswith("|--:|")
+    rows = [line for line in lines[2:] if line.startswith("|")]
+    assert len(rows) == 7  # one row per opponent, in table order
+    assert rows[0].startswith("| 1 | JSG Lorsch/Einhausen | 🔴 A ") and rows[0].endswith("| ⚪ H open |")
+    assert rows[-1].startswith("| 8 | SV Erbach | 🔴 H ") and "| 🟢 A " in rows[-1]
 
     week = [line for line in rendered["League this week"].splitlines() if line.startswith("- ")]
     assert len(week) == 4

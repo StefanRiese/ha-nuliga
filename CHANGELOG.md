@@ -6,6 +6,11 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-11
+
+### Fixed
+- **Smoother Home Assistant**: reading the nuLiga pages and the match calendar now runs in the background, at every update and in the setup dialog. Before, it could hold up Home Assistant for a moment on small hardware such as a Raspberry Pi.
+
 ## [0.6.0] - 2026-12-07
 
 ### Added
@@ -96,7 +101,8 @@ First release. Handball portals only; tested with the Hessian handball federatio
 - If the league pages cannot be read, the calendar, next match and countdown keep working; only the result and table sensors become unavailable.
 - Other sports and federations, and options for the poll interval, are planned.
 
-[Unreleased]: https://github.com/StefanRiese/ha-nuliga/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/StefanRiese/ha-nuliga/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/StefanRiese/ha-nuliga/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/StefanRiese/ha-nuliga/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/StefanRiese/ha-nuliga/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/StefanRiese/ha-nuliga/compare/v0.3.1...v0.4.0

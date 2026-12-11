@@ -73,7 +73,9 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
             config_entry=entry,
             update_interval=self._normal_interval(entry),
         )
-        self.api = NuLigaApi(async_get_clientsession(hass), entry.data[CONF_PORTAL])
+        self.api = NuLigaApi(
+            async_get_clientsession(hass), entry.data[CONF_PORTAL], hass.async_add_executor_job
+        )
         self.last_change = None
         self.changes: list[dict] = []
         self._goals: dict[str, Goals] = {}

@@ -60,6 +60,10 @@ class NuLigaConfigFlow(ConfigFlow, domain=DOMAIN):
         self._default_team = vol.UNDEFINED
         self._hits: dict[str, ClubHit] = {}
 
+    def _api(self, host: str) -> NuLigaApi:
+        """Client whose page parsing runs in the executor, not on the event loop."""
+        return NuLigaApi(async_get_clientsession(self.hass), host, self.hass.async_add_executor_job)
+
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Portal and club, given as a number or searched by name."""
         errors: dict[str, str] = {}
@@ -76,7 +80,7 @@ class NuLigaConfigFlow(ConfigFlow, domain=DOMAIN):
             elif len(term) < MIN_SEARCH_LENGTH:
                 errors["base"] = "search_too_short"
             else:
-                api = NuLigaApi(async_get_clientsession(self.hass), host)
+                api = self._api(host)
                 try:
                     hits = await api.search_clubs(term)
                 except (NuLigaError, ParseError):
@@ -106,7 +110,7 @@ class NuLigaConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def _load_club(self, club: str) -> dict[str, str]:
         """Read a club's teams. Returns form errors, empty on success."""
-        api = NuLigaApi(async_get_clientsession(self.hass), self._host)
+        api = self._api(self._host)
         try:
             self._club_name, teams = await api.club_teams(club)
         except NuLigaError:
@@ -148,7 +152,7 @@ class NuLigaConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             self._selected = self._teams[user_input["team"]]
-            api = NuLigaApi(async_get_clientsession(self.hass), self._host)
+            api = self._api(self._host)
             try:
                 group_teams = await api.group_teams(
                     self._selected.championship, self._selected.group
@@ -186,7 +190,7 @@ class NuLigaConfigFlow(ConfigFlow, domain=DOMAIN):
         """Point the entry at the team's league of a new season (or another team)."""
         entry = self._get_reconfigure_entry()
         self._host, self._club = entry.data[CONF_PORTAL], entry.data[CONF_CLUB]
-        api = NuLigaApi(async_get_clientsession(self.hass), self._host)
+        api = self._api(self._host)
         try:
             self._club_name, teams = await api.club_teams(self._club)
         except (NuLigaError, ParseError):
@@ -233,7 +237,7 @@ class NuLigaConfigFlow(ConfigFlow, domain=DOMAIN):
         else:
             await self.async_set_unique_id(unique_id)
             self._abort_if_unique_id_configured()
-        api = NuLigaApi(async_get_clientsession(self.hass), self._host)
+        api = self._api(self._host)
         try:
             portrait = await api.team_portrait(
                 team.teamtable, self._selected.championship, self._selected.group

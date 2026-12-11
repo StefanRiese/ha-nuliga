@@ -7,6 +7,7 @@ Verified 2026-12-02 against `hhv-handball.liga.nu`. All of this is public and ne
 | Team iCal feed | `/cgi-bin/WebObjects/nuLigaHBDE.woa/wa/getTeamMeetingsWebcal?teamid=<id>&token=<t>` | All matches of one team: time, teams, hall, address, match no., status. `Cache-Control: max-age=900`. | Calendar, next match |
 | League page | `.../groupPage?championship=<c>&group=<g>` | Standings table + current schedule | Table position |
 | Full schedule | `.../groupPage?displayTyp=vorrunde&displayDetail=meetings&championship=<c>&group=<g>` | Every match of the group with league points (e.g. `2:0`) | Results |
+| Match report | `.../groupMeetingReport?meeting=<m>&championship=<c>&group=<g>` (linked from the result cell of the full schedule) | Final and half-time score in goals; also referees, timekeepers and scorers, which are never read | Real score, goal difference |
 | Team page | `.../teamPortrait?teamtable=<tt>&championship=<c>&group=<g>` | Contains the "Kalender herunterladen" link (iCal URL with `teamid` and `token`) | Discovering the iCal URL |
 | Club search | `.../clubSearch?federation=<F>&federations=<F>&searchFor=<name>` (the federation code, e.g. `HHV`, is read from the portal's front page) | Clubs whose name contains the text, with the club id in the link and the federation number in brackets. The result also lists contact persons; those are never read. | Finding the club in the setup flow |
 | Club page | `.../clubTeams?club=<id>` | All teams of a club with their group IDs | Setup flow |
@@ -14,7 +15,7 @@ Verified 2026-12-02 against `hhv-handball.liga.nu`. All of this is public and ne
 Notes:
 - The iCal `token` is shown on the public team page, so it is not a secret, but it is still kept out of logs.
 - The iCal feed has **no results**. Results come from the schedule HTML.
-- Schedule results are *league points*. Goals (e.g. `22:18`) exist only in the match report (`groupMeetingReport`), which also lists referee and timekeeper names, so the integration does not read it.
+- Schedule results are *league points*. Goals (e.g. `22:18`) exist only in the match report (`groupMeetingReport`). The report also lists referee and timekeeper names and every scorer, so the integration reads only its result line. Each played match's report is fetched once and the score is stored.
 - A match without a score has a code in the result cell instead. `NH` and `NG`: home or guest team did not show up (the other team wins 2:0). `WH` and `WG`: ruling against the home or guest team (the other team wins 2:0). `ZH` and `ZG`: home or guest team withdrawn (void). These are the codes seen across several leagues; the table counts the first four as played. Walkovers have no match report.
 - Date and weekday cells are blank for the 2nd+ match of a day. A time followed by `v` means the match was rescheduled (verlegt).
 - No bot protection was hit on these public pages, unlike spielerplus.de's login.

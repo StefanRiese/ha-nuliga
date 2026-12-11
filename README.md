@@ -32,7 +32,7 @@ First target is handball on the Hessian federation (HHV) portal, starting with *
 - **League overview**: a second calendar with every match of the league (other teams too) and a **League this week** sensor with all matches of the current match week, for example the results of your rivals.
 - **Update intervals**: choose how often the portal is asked, and a shorter interval for match days (**Configure** on the integration). The shortest allowed interval is 5 minutes.
 - **Match changes** as a Home Assistant event entity: pick it as a trigger in the automation editor, no YAML needed.
-- **Change events**: `nuliga_match_changed` fires when a match is added, rescheduled or cancelled, when your team's result appears, or when your team's place or points in the table change. Changes are detected on each poll, every 30 minutes.
+- **Change events**: `nuliga_match_changed` fires when a match is added, rescheduled or cancelled, when your team's result appears, or when your team's place or points in the table change. Changes are detected on each poll (every 30 minutes by default, see [update intervals](#update-intervals)).
 - **Blueprints** for a match reminder, result messages, schedule-change alerts, table-change alerts and a "time to leave" alert that uses the drive time to the hall, see [below](#blueprints).
 - **New season**: when the season is over, a repair notice reminds you to use **Reconfigure** to point the team at its new league. Entities, dashboards and automations stay; the remembered goals and table trend start fresh in the new league.
 - **Several teams**: add the integration once per team.
@@ -84,7 +84,7 @@ Each blueprint lets you pick the action (for example a mobile notification) and 
 
 ### Dashboard
 
-[docs/dashboard.yaml](docs/dashboard.yaml) is a ready-made dashboard view with standard cards only: countdown, match today and table position tiles, the next match with the first-round result, form as coloured dots, the league table with your team in bold and the gaps to the teams around it, this week's matches in the league, the calendar and a change log. The instructions are at the top of the file; the only thing to change is the entity prefix. It is tested against the real entities, so it stays in step with the integration.
+[docs/dashboard.yaml](docs/dashboard.yaml) is a ready-made dashboard view with standard cards only: countdown, match today and table position tiles, the next match with the first-round result, form as coloured dots, the league table with your team in bold and the gaps to the teams around it, the opponents with the first and second round, this week's matches in the league, the calendar and a change log. The instructions are at the top of the file; the only thing to change is the entity prefix. It is tested against the real entities, so it stays in step with the integration.
 
 ## Where the data comes from
 
@@ -119,11 +119,15 @@ Only handball portals are supported for now.
 - [x] Config flow: portal, club, team, and reconfigure for a new season
 - [x] Calendar, sensors, countdown, match today and change events
 - [x] Real score and goal difference from match reports
-- [x] Blueprints: reminder, results, schedule changes
+- [x] Blueprints: reminder, results, schedule changes, table changes, time to leave
 - [x] German and English translations
 - [x] CI with Home Assistant tests, hassfest and HA marketplace validation
 - [x] First release (v0.1.0)
 - [x] Options: update interval, shorter on match days
+- [x] League overview: league calendar and this week's matches
+- [x] Form, table trend and table-change events
+- [x] Opponents with first and second round
+- [x] Refresh button and diagnostics
 - [ ] Tournament days
 - [ ] Other sports and federations
 

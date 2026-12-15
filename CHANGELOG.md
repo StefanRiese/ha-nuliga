@@ -6,6 +6,14 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-17
+
+### Changed
+- **Default update interval is now 120 minutes**, on normal days and on match days (before 30 and 10 minutes), so the portal refuses requests less often. Intervals you set under **Configure** stay as they are; to get results sooner on match days, set a shorter match-day interval there.
+
+### Fixed
+- **Bavaria and other portals that write the season short**: the setup dialog found the club but no teams on portals such as `bhv-handball.liga.nu`, which write the season as "2026/27" instead of "2026/2027". Thanks to @Catcher-in-the-corn for the report and the fix.
+
 ## [0.8.0] - 2026-12-15
 
 ### Added
@@ -121,7 +129,8 @@ First release. Handball portals only; tested with the Hessian handball federatio
 - If the league pages cannot be read, the calendar, next match and countdown keep working; only the result and table sensors become unavailable.
 - Other sports and federations, and options for the poll interval, are planned.
 
-[Unreleased]: https://github.com/StefanRiese/ha-nuliga/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/StefanRiese/ha-nuliga/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/StefanRiese/ha-nuliga/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/StefanRiese/ha-nuliga/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/StefanRiese/ha-nuliga/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/StefanRiese/ha-nuliga/compare/v0.6.0...v0.6.1

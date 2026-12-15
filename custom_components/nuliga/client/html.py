@@ -132,7 +132,9 @@ def parse_standings(html: str) -> list[StandingsRow]:
     return rows
 
 
-_REGULAR_SEASON = re.compile(r"\d{4}/\d{4}$")
+# A regular season section ends in the season: "2026/2027" (HHV) or "2026/27" (BHV).
+# Friendly, tournament and qualification sections are told apart by name, not by this.
+_REGULAR_SEASON = re.compile(r"\d{4}/(?:\d{4}|\d{2})$")
 _SKIP_SECTIONS = ("Freundschaft", "Turnier", "Qualifikation")
 _DATE_PREFIX = re.compile(r"^\d{2}\.\d{2}\.\d{4}")
 

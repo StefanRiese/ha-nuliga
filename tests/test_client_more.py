@@ -41,6 +41,12 @@ def test_club_teams_only_regular_season():
     assert (e1.group, e1.championship) == ("492433", "Darmstadt 26/27")
 
 
+def test_club_teams_with_short_season_as_on_the_bhv_portal():
+    # BHV (Bavaria) writes "BHV 2026/27" where HHV writes "HHV 2026/2027" (issue #1).
+    html = read("club_teams.html").replace("2026/2027", "2026/27")
+    assert parse_club_teams(html) == parse_club_teams(read("club_teams.html"))
+
+
 def test_group_teams_and_portrait():
     teams = parse_group_teams(read("group_page.html"))
     assert next(t for t in teams if t.name == TEAM).teamtable == "2237065"

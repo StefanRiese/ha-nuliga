@@ -433,7 +433,7 @@ async def test_event_entity_reports_changes(hass: HomeAssistant, portal) -> None
 async def test_options_set_the_update_intervals(hass: HomeAssistant, portal, freezer) -> None:
     entry = await setup(hass)
     coordinator = entry.runtime_data
-    assert coordinator.update_interval == timedelta(minutes=30)  # the default
+    assert coordinator.update_interval == timedelta(minutes=120)  # the default
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["step_id"] == "init"

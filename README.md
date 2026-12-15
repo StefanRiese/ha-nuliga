@@ -32,7 +32,7 @@ First target is handball on the Hessian federation (HHV) portal, starting with *
 - **League overview**: a second calendar with every match of the league (other teams too) and a **League this week** sensor with all matches of the current match week, for example the results of your rivals.
 - **Update intervals**: choose how often the portal is asked, and a shorter interval for match days (**Configure** on the integration). The shortest allowed interval is 10 minutes.
 - **Match changes** as a Home Assistant event entity: pick it as a trigger in the automation editor, no YAML needed.
-- **Change events**: `nuliga_match_changed` fires when a match is added, rescheduled or cancelled, when your team's result appears, or when your team's place or points in the table change. Changes are detected on each poll (every 30 minutes by default, see [update intervals](#update-intervals)).
+- **Change events**: `nuliga_match_changed` fires when a match is added, rescheduled or cancelled, when your team's result appears, or when your team's place or points in the table change. Changes are detected on each poll (every 120 minutes by default, see [update intervals](#update-intervals)).
 - **Blueprints** for a match reminder, result messages, schedule-change alerts, table-change alerts, portal-problem alerts and a "time to leave" alert that uses the drive time to the hall, see [below](#blueprints).
 - **New season**: when the season is over, a repair notice reminds you to use **Reconfigure** to point the team at its new league. Entities, dashboards and automations stay; the remembered goals and table trend start fresh in the new league.
 - **Several teams**: add the integration once per team.
@@ -65,7 +65,7 @@ For a bug report, open **Settings → Devices & services → nuLiga**, choose th
 
 ### Update intervals
 
-Open **Settings → Devices & services → nuLiga**, choose **Configure** on the team. *Update interval* (default 30 minutes) is used on normal days and *Update interval on match days* (default 10 minutes) on a day with a match, so results show up sooner. The portal is a public service: the shortest interval is 10 minutes, and the shorter of the two values is used on a match day. Changing the values reloads the integration.
+Open **Settings → Devices & services → nuLiga**, choose **Configure** on the team. *Update interval* (default 120 minutes) is used on normal days and *Update interval on match days* (default 120 minutes) on a day with a match; set it lower so results show up sooner. The portal is a public service: the shortest interval is 10 minutes, and the shorter of the two values is used on a match day. Changing the values reloads the integration.
 
 ### When the portal refuses requests
 

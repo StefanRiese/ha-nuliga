@@ -2,8 +2,8 @@ DOMAIN = "nuliga"
 # Options. Polling is limited to every 10 minutes: the portal is a public service.
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_MATCH_DAY_INTERVAL = "match_day_interval"
-DEFAULT_SCAN_MINUTES = 30
-DEFAULT_MATCH_DAY_MINUTES = 10
+DEFAULT_SCAN_MINUTES = 120
+DEFAULT_MATCH_DAY_MINUTES = 120
 MIN_INTERVAL_MINUTES = 10
 MAX_INTERVAL_MINUTES = 180
 

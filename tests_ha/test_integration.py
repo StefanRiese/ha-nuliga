@@ -1,3 +1,4 @@
+import re
 from dataclasses import replace
 from datetime import timedelta
 from unittest.mock import patch
@@ -7,9 +8,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.nuliga.client.api import NuLigaError
+from custom_components.nuliga.client.api import NuLigaBlocked, NuLigaError
 from custom_components.nuliga.const import (
     CONF_CHAMPIONSHIP,
     CONF_CLUB,
@@ -21,9 +23,12 @@ from custom_components.nuliga.const import (
     CONF_TEAMTABLE,
     DOMAIN,
     EVENT_MATCH_CHANGED,
+    MAX_REPORTS_PER_REFRESH,
 )
 
-from .conftest import report_calls
+from .conftest import FIX, report_calls
+
+ICS_BYTES = (FIX / "team_meetings.ics").read_bytes()
 
 ICS = "https://hhv-handball.liga.nu/cgi-bin/WebObjects/nuLigaHBDE.woa/wa/getTeamMeetingsWebcal?teamid=1&token=T"
 
@@ -212,11 +217,14 @@ async def test_goals_are_read_once_and_survive_restart(hass: HomeAssistant, port
         if r.played and not r.walkover and "TuS Griesheim" in (r.home, r.away)
     ]
     assert len(played) == 6  # the seventh match was a walkover: it has no report
-    assert report_calls(portal) == len(played)
-
+    assert report_calls(portal) == MAX_REPORTS_PER_REFRESH  # newest first, a few per refresh
     last = hass.states.get(ids["last_result"])
-    assert last.attributes["goals"] == "22:18"
+    assert last.attributes["goals"] == "22:18"  # the newest match is among them
     assert last.attributes["half_time"] == "8:6"
+    assert "goal_difference" not in hass.states.get(ids["table_rank"]).attributes
+
+    await entry.runtime_data.async_refresh()
+    assert report_calls(portal) == len(played)  # the older ones follow
     table = hass.states.get(ids["table_rank"])
     assert table.attributes["goals_for"] + table.attributes["goals_against"] == 40 * len(played)
     assert table.attributes["goal_difference"] == (
@@ -373,6 +381,7 @@ async def test_form_sensor(hass: HomeAssistant, portal) -> None:
 
 async def test_next_match_shows_the_first_round(hass: HomeAssistant, portal, freezer) -> None:
     entry = await setup(hass)
+    await entry.runtime_data.async_refresh()  # reads the older match reports too
     ids = entity_ids(hass)
     coordinator = entry.runtime_data
     # first match against this opponent: nothing to show
@@ -427,17 +436,17 @@ async def test_options_set_the_update_intervals(hass: HomeAssistant, portal, fre
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["step_id"] == "init"
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"scan_interval": 60, "match_day_interval": 5}
+        result["flow_id"], {"scan_interval": 60, "match_day_interval": 15}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options == {"scan_interval": 60, "match_day_interval": 5}
+    assert entry.options == {"scan_interval": 60, "match_day_interval": 15}
     await hass.async_block_till_done()  # the entry reloads with the new options
 
     coordinator = entry.runtime_data
     assert coordinator.update_interval == timedelta(minutes=60)  # no match today
     freezer.move_to("2026-12-06 08:00:00+01:00")  # the day of the match
     await coordinator.async_refresh()
-    assert coordinator.update_interval == timedelta(minutes=5)
+    assert coordinator.update_interval == timedelta(minutes=15)
     freezer.move_to("2026-12-07 08:00:00+01:00")
     await coordinator.async_refresh()
     assert coordinator.update_interval == timedelta(minutes=60)
@@ -446,25 +455,39 @@ async def test_options_set_the_update_intervals(hass: HomeAssistant, portal, fre
 async def test_match_day_never_polls_slower_than_normal(hass: HomeAssistant, portal, freezer) -> None:
     entry = await setup(hass)
     hass.config_entries.async_update_entry(
-        entry, options={"scan_interval": 5, "match_day_interval": 20}
+        entry, options={"scan_interval": 12, "match_day_interval": 20}
     )
     await hass.async_block_till_done()
     coordinator = entry.runtime_data
     freezer.move_to("2026-12-06 08:00:00+01:00")
     await coordinator.async_refresh()
-    assert coordinator.update_interval == timedelta(minutes=5)
+    assert coordinator.update_interval == timedelta(minutes=12)
 
 
-async def test_options_reject_intervals_below_five_minutes(hass: HomeAssistant, portal) -> None:
+async def test_intervals_saved_below_the_minimum_count_as_ten_minutes(
+    hass: HomeAssistant, portal, freezer
+) -> None:
+    entry = await setup(hass)
+    hass.config_entries.async_update_entry(entry, options={"scan_interval": 5, "match_day_interval": 5})
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+    await coordinator.async_refresh()
+    assert coordinator.update_interval == timedelta(minutes=10)
+    freezer.move_to("2026-12-06 08:00:00+01:00")  # the day of the match
+    await coordinator.async_refresh()
+    assert coordinator.update_interval == timedelta(minutes=10)
+
+
+async def test_options_reject_intervals_below_ten_minutes(hass: HomeAssistant, portal) -> None:
     entry = await setup(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
     schema = result["data_schema"]
     try:
-        schema({"scan_interval": 1, "match_day_interval": 10})
+        schema({"scan_interval": 5, "match_day_interval": 10})
     except Exception as error:  # voluptuous Invalid
         assert "scan_interval" in str(error) or "value must be at least" in str(error)
     else:
-        raise AssertionError("an interval of 1 minute was accepted")
+        raise AssertionError("an interval of 5 minutes was accepted")
 
 
 async def test_table_gaps_and_rank_history(hass: HomeAssistant, portal) -> None:
@@ -596,3 +619,129 @@ async def test_opponents_sensor(hass: HomeAssistant, portal) -> None:
         first, second = row["first"], row["second"]
         if first and second and first["date"] and second["date"]:
             assert first["date"] <= second["date"]
+
+
+# --- portal refusal (HTTP 403) -----------------------------------------------------
+
+
+def blocked_issue(hass: HomeAssistant, entry: MockConfigEntry):
+    return ir.async_get(hass).async_get_issue(DOMAIN, f"portal_blocked_{entry.entry_id}")
+
+
+def refuse(coordinator):
+    return patch.object(
+        coordinator.api, "schedule", side_effect=NuLigaBlocked("HTTP 403")
+    ), patch.object(coordinator.api, "standings", side_effect=NuLigaBlocked("HTTP 403"))
+
+
+async def test_refusal_pauses_the_league_pages_and_raises_a_repair(
+    hass: HomeAssistant, portal, freezer
+) -> None:
+    entry = await setup(hass)
+    coordinator = entry.runtime_data
+    assert blocked_issue(hass, entry) is None
+    schedule, standings = refuse(coordinator)
+    with schedule, standings:
+        await coordinator.async_refresh()
+    assert coordinator.last_update_success  # the calendar still came through
+    assert set(coordinator.data.errors) == {"results", "standings"}
+    issue = blocked_issue(hass, entry)
+    assert issue is not None and issue.translation_key == "portal_blocked"
+    assert issue.translation_placeholders["portal"] == "hhv-handball.liga.nu"
+    assert issue.translation_placeholders["retry"] == "2026-12-02 13:00"
+    assert hass.states.get(entity_ids(hass)["table_rank"]).state == "unavailable"
+
+    # While waiting, only the calendar is asked.
+    freezer.move_to("2026-12-02 12:59:00+01:00")
+    with patch.object(coordinator.api, "schedule") as schedule, patch.object(
+        coordinator.api, "standings"
+    ) as standings, patch.object(coordinator.api, "report_score") as reports:
+        await coordinator.async_refresh()
+    assert not schedule.called and not standings.called and not reports.called
+    assert coordinator.last_update_success
+    assert blocked_issue(hass, entry) is not None
+
+    # After the wait the portal answers again: data and repair are back to normal.
+    freezer.move_to("2026-12-02 13:01:00+01:00")
+    await coordinator.async_refresh()
+    assert coordinator.data.standings and coordinator.data.results
+    assert not coordinator.data.errors
+    assert coordinator.blocked_until is None
+    assert blocked_issue(hass, entry) is None
+    assert hass.states.get(entity_ids(hass)["table_rank"]).state != "unavailable"
+
+
+async def test_the_wait_doubles_with_every_refusal(hass: HomeAssistant, portal, freezer) -> None:
+    entry = await setup(hass)
+    coordinator = entry.runtime_data
+    waits = []
+    for when in ("2026-12-02 12:00:00+01:00", "2026-12-02 13:01:00+01:00", "2026-12-02 15:02:00+01:00"):
+        freezer.move_to(when)
+        schedule, standings = refuse(coordinator)
+        with schedule, standings:
+            await coordinator.async_refresh()
+        waits.append(coordinator.blocked_until - dt_util.utcnow())
+    assert waits == [timedelta(hours=1), timedelta(hours=2), timedelta(hours=4)]
+
+
+async def test_the_wait_is_at_most_a_day(hass: HomeAssistant, portal, freezer) -> None:
+    entry = await setup(hass)
+    coordinator = entry.runtime_data
+    for _ in range(8):
+        if coordinator.blocked_until is not None:
+            freezer.move_to(coordinator.blocked_until + timedelta(minutes=1))
+        schedule, standings = refuse(coordinator)
+        with schedule, standings:
+            await coordinator.async_refresh()
+    assert coordinator.blocked_until - dt_util.utcnow() == timedelta(hours=24)
+
+
+async def test_refused_report_stops_reading_reports(hass: HomeAssistant, portal) -> None:
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.nuliga.client.api.NuLigaApi.report_score",
+        side_effect=NuLigaBlocked("HTTP 403"),
+    ) as reports:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert reports.call_count == 1
+    data = entry.runtime_data.data
+    assert data.standings and data.results  # the league pages came through first
+    assert data.errors == {"goals": "1 reports unavailable"}
+    assert blocked_issue(hass, entry) is not None
+
+
+async def test_refused_calendar_fails_the_update_and_raises_a_repair(
+    hass: HomeAssistant, portal
+) -> None:
+    entry = await setup(hass)
+    coordinator = entry.runtime_data
+    with patch.object(coordinator.api, "meetings", side_effect=NuLigaBlocked("HTTP 403")):
+        await coordinator.async_refresh()
+    assert not coordinator.last_update_success
+    assert blocked_issue(hass, entry) is not None
+
+
+async def test_a_real_403_from_the_portal_is_recognised(hass: HomeAssistant, portal) -> None:
+    entry = await setup(hass)
+    coordinator = entry.runtime_data
+    portal.clear_requests()
+    portal.get(re.compile(r"https://hhv-handball\.liga\.nu/.*groupPage\?"), status=403)
+    portal.get(re.compile(r"https://hhv-handball\.liga\.nu/.*getTeamMeetingsWebcal\?"), content=ICS_BYTES)
+    await coordinator.async_refresh()
+    assert coordinator.last_update_success
+    assert set(coordinator.data.errors) == {"results", "standings"}
+    assert blocked_issue(hass, entry) is not None
+    sent = next(call for call in portal.mock_calls if "groupPage" in str(call[1]))
+    assert sent[3]["User-Agent"].startswith("ha-nuliga/")
+
+
+async def test_unloading_removes_the_refusal_repair(hass: HomeAssistant, portal) -> None:
+    entry = await setup(hass)
+    schedule, standings = refuse(entry.runtime_data)
+    with schedule, standings:
+        await entry.runtime_data.async_refresh()
+    assert blocked_issue(hass, entry) is not None
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert blocked_issue(hass, entry) is None

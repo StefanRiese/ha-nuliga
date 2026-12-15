@@ -115,6 +115,10 @@
     }
   },
   "issues": {
+    "portal_blocked": {
+      "title": "nuLiga refuses requests for {team}",
+      "description": "The portal {portal} answers the league pages with \"Access Denied\" (HTTP 403). This comes from the portal's bot protection, not from Home Assistant. The calendar keeps working, but the table, the results and the goals are not updated. The integration asks again at {retry}, then waits longer after each refusal. This message disappears by itself once the portal answers again. If it stays for days, report it at https://github.com/StefanRiese/ha-nuliga/issues."
+    },
     "season_ended": {
       "title": "Season of {team} is over",
       "description": "{team} has no upcoming matches and the last one was more than three weeks ago. When the new season has started on the portal, open **Settings → Devices & services → nuLiga**, choose the three-dot menu of this team and select **Reconfigure** to pick its new league."
@@ -124,7 +128,7 @@
     "step": {
       "init": {
         "title": "Update intervals",
-        "description": "How often nuLiga is asked for new data. The portal is a public service, so the shortest interval is 5 minutes.",
+        "description": "How often nuLiga is asked for new data. The portal is a public service, so the shortest interval is 10 minutes.",
         "data": {
           "scan_interval": "Update interval",
           "match_day_interval": "Update interval on match days"

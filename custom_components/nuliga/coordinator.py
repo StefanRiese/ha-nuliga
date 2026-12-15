@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from dataclasses import dataclass, field
 
 from homeassistant.config_entries import ConfigEntry
@@ -17,7 +17,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .client import Goals, Meeting, ParseError, Result, StandingsRow
-from .client.api import NuLigaApi, NuLigaError
+from .client.api import NuLigaApi, NuLigaBlocked, NuLigaError
 from .client.logic import (
     detect_changes,
     is_match_today,
@@ -28,6 +28,8 @@ from .client.logic import (
     table_change,
 )
 from .const import (
+    BLOCK_BACKOFF_MAX_MINUTES,
+    BLOCK_BACKOFF_START_MINUTES,
     CONF_CHAMPIONSHIP,
     CONF_GROUP,
     CONF_ICS_URL,
@@ -40,6 +42,7 @@ from .const import (
     DOMAIN,
     EVENT_MATCH_CHANGED,
     MAX_REPORTS_PER_REFRESH,
+    MIN_INTERVAL_MINUTES,
     SIGNAL_CHANGE,
 )
 
@@ -60,6 +63,10 @@ type NuLigaConfigEntry = ConfigEntry["NuLigaCoordinator"]
 
 def _issue_id(entry: ConfigEntry) -> str:
     return f"season_ended_{entry.entry_id}"
+
+
+def _blocked_issue_id(entry: ConfigEntry) -> str:
+    return f"portal_blocked_{entry.entry_id}"
 
 
 class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
@@ -85,19 +92,25 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
         )
         # rank of the team after n played matches, as last seen
         self.rank_history: dict[int, int] = {}
+        # Set while the portal refuses us: league pages wait until then.
+        self.blocked_until: datetime | None = None
+        self._backoff: timedelta | None = None
 
     @staticmethod
-    def _normal_interval(entry: ConfigEntry) -> timedelta:
-        return timedelta(minutes=entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_MINUTES))
+    def _minutes(entry: ConfigEntry, key: str, default: int) -> timedelta:
+        # Options saved before the minimum was raised may hold a smaller value.
+        return timedelta(minutes=max(entry.options.get(key, default), MIN_INTERVAL_MINUTES))
+
+    @classmethod
+    def _normal_interval(cls, entry: ConfigEntry) -> timedelta:
+        return cls._minutes(entry, CONF_SCAN_INTERVAL, DEFAULT_SCAN_MINUTES)
 
     def _next_interval(self, data: TeamData) -> timedelta:
         """Poll faster on a match day, as set in the options."""
         normal = self._normal_interval(self.config_entry)
         if is_match_today(data.meetings, dt_util.now()):
-            fast = timedelta(
-                minutes=self.config_entry.options.get(
-                    CONF_MATCH_DAY_INTERVAL, DEFAULT_MATCH_DAY_MINUTES
-                )
+            fast = self._minutes(
+                self.config_entry, CONF_MATCH_DAY_INTERVAL, DEFAULT_MATCH_DAY_MINUTES
             )
             return min(normal, fast)
         return normal
@@ -116,12 +129,19 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
     async def _async_update_data(self) -> TeamData:
         data = self.config_entry.data
         championship, group = data[CONF_CHAMPIONSHIP], data[CONF_GROUP]
-        calendar, schedule, standings = await asyncio.gather(
-            self.api.meetings(data[CONF_ICS_URL]),
-            self.api.schedule(championship, group),
-            self.api.standings(championship, group),
-            return_exceptions=True,
-        )
+        if self._backing_off():
+            # Asking again while refused may keep the block in place.
+            calendar = await self._capture(self.api.meetings(data[CONF_ICS_URL]))
+            schedule = standings = NuLigaBlocked("backing off")
+        else:
+            calendar, schedule, standings = await asyncio.gather(
+                self.api.meetings(data[CONF_ICS_URL]),
+                self.api.schedule(championship, group),
+                self.api.standings(championship, group),
+                return_exceptions=True,
+            )
+        if isinstance(calendar, NuLigaBlocked):
+            self._refused()
         if isinstance(calendar, (NuLigaError, ParseError, ValueError)):
             # The calendar is the core data; without it the update fails.
             raise UpdateFailed(f"Calendar refresh failed: {calendar}") from None
@@ -135,6 +155,11 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
                 raise value
         results = None if "results" in errors else schedule
         standing_rows = None if "standings" in errors else standings
+        if not self._backing_off():
+            if isinstance(schedule, NuLigaBlocked) or isinstance(standings, NuLigaBlocked):
+                self._refused()
+            elif results is not None or standing_rows is not None:
+                self._accepted()
 
         if results is not None:
             await self._update_goals(results, errors)
@@ -177,6 +202,8 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
             and team in (r.home, r.away)
             and r.report_id not in self._goals
         ]
+        # Newest first: a match just played gets its goals at once, older ones follow.
+        wanted.sort(key=lambda r: (r.start is not None, r.start or 0), reverse=True)
         failed = 0
         for result in wanted[:MAX_REPORTS_PER_REFRESH]:
             try:
@@ -184,6 +211,10 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
                     result.report_id, data[CONF_CHAMPIONSHIP], data[CONF_GROUP]
                 )
                 changed = True
+            except NuLigaBlocked:
+                failed += 1
+                self._refused()
+                break  # the remaining reports would be refused as well
             except (NuLigaError, ParseError):
                 failed += 1
         if failed:
@@ -192,6 +223,53 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
             await self._store.async_save(
                 {key: [g.home, g.away, g.half_home, g.half_away] for key, g in self._goals.items()}
             )
+
+    @staticmethod
+    async def _capture(awaitable):
+        """Await like ``asyncio.gather(..., return_exceptions=True)`` does for one call."""
+        try:
+            return await awaitable
+        except Exception as error:  # noqa: BLE001 - sorted out by the caller
+            return error
+
+    def _backing_off(self) -> bool:
+        return self.blocked_until is not None and dt_util.utcnow() < self.blocked_until
+
+    def _refused(self) -> None:
+        """The portal said 403: wait before asking for league pages again, longer each time."""
+        if self._backing_off():
+            return  # one refusal per waiting period is enough to count
+        start = timedelta(minutes=BLOCK_BACKOFF_START_MINUTES)
+        longest = timedelta(minutes=BLOCK_BACKOFF_MAX_MINUTES)
+        self._backoff = start if self._backoff is None else min(self._backoff * 2, longest)
+        self.blocked_until = dt_util.utcnow() + self._backoff
+        entry = self.config_entry
+        _LOGGER.warning(
+            "nuLiga portal %s refuses requests (HTTP 403); table and results are paused "
+            "until %s",
+            entry.data[CONF_PORTAL],
+            dt_util.as_local(self.blocked_until).strftime("%Y-%m-%d %H:%M"),
+        )
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            _blocked_issue_id(entry),
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="portal_blocked",
+            translation_placeholders={
+                "team": entry.title,
+                "portal": entry.data[CONF_PORTAL],
+                "retry": dt_util.as_local(self.blocked_until).strftime("%Y-%m-%d %H:%M"),
+            },
+        )
+
+    def _accepted(self) -> None:
+        """A league page came through: the block, if any, is over."""
+        if self._backoff is not None:
+            _LOGGER.info("nuLiga portal %s answers again", self.config_entry.data[CONF_PORTAL])
+        self.blocked_until = self._backoff = None
+        ir.async_delete_issue(self.hass, DOMAIN, _blocked_issue_id(self.config_entry))
 
     def _update_repair_issue(self, data: TeamData) -> None:
         entry = self.config_entry
@@ -210,6 +288,7 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
 
     def remove_repair_issue(self) -> None:
         ir.async_delete_issue(self.hass, DOMAIN, _issue_id(self.config_entry))
+        ir.async_delete_issue(self.hass, DOMAIN, _blocked_issue_id(self.config_entry))
 
     def _fire_changes(self, new: TeamData) -> None:
         team = self.config_entry.data[CONF_TEAM_NAME]

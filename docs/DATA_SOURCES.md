@@ -18,7 +18,7 @@ Notes:
 - Schedule results are *league points*. Goals (e.g. `22:18`) exist only in the match report (`groupMeetingReport`). The report also lists referee and timekeeper names and every scorer, so the integration reads only its result line. Each played match's report is fetched once and the score is stored.
 - A match without a score has a code in the result cell instead. `NH` and `NG`: home or guest team did not show up (the other team wins 2:0). `WH` and `WG`: ruling against the home or guest team (the other team wins 2:0). `ZH` and `ZG`: home or guest team withdrawn (void). These are the codes seen across several leagues; the table counts the first four as played. Walkovers have no match report.
 - Date and weekday cells are blank for the 2nd+ match of a day. A time followed by `v` means the match was rescheduled (verlegt).
-- No bot protection was hit on these public pages, unlike spielerplus.de's login.
+- No bot protection was hit on these public pages on 2026-12-02. By 2026-12-15 the portal's CDN (Akamai) answered `groupPage` with `403 Access Denied` for the integration's requests, while the iCal feed still worked. The integration sends `User-Agent: ha-nuliga/<version> (+https://github.com/StefanRiese/ha-nuliga)`, reads at most 3 match reports per update, polls no more often than every 10 minutes, and after a 403 leaves the league pages and reports alone for 1 hour, doubling up to 24 hours. A repair issue tells the user while that lasts.
 - Other federations run the same software on their own `*.liga.nu` portals; the URL path segment (`nuLigaHBDE`) differs per sport.
 
 ## The first team

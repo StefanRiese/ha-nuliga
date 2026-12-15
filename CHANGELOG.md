@@ -6,6 +6,17 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-15
+
+### Added
+- **Repair when nuLiga refuses requests**: if the portal answers the league pages with "Access Denied", a repair under **Settings → Repairs** says so and names the time of the next attempt. Before, the table and the results just went unavailable without a word. The repair disappears once the portal answers again.
+
+### Changed
+- **Gentler on the portal**: after a refusal the integration leaves the league pages and match reports alone for an hour, and twice as long after every further refusal, up to a day. The calendar is still read at every update.
+- **Fewer requests**: at most 3 match reports are read per update instead of 8, so filling in the goals of a season takes a few more updates.
+- **Shortest update interval is now 10 minutes** instead of 5. A shorter interval set before is treated as 10 minutes.
+- Requests now name the integration's version and project page, so the portal's operators can see who is asking.
+
 ## [0.6.1] - 2026-12-11
 
 ### Fixed
@@ -101,7 +112,8 @@ First release. Handball portals only; tested with the Hessian handball federatio
 - If the league pages cannot be read, the calendar, next match and countdown keep working; only the result and table sensors become unavailable.
 - Other sports and federations, and options for the poll interval, are planned.
 
-[Unreleased]: https://github.com/StefanRiese/ha-nuliga/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/StefanRiese/ha-nuliga/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/StefanRiese/ha-nuliga/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/StefanRiese/ha-nuliga/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/StefanRiese/ha-nuliga/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/StefanRiese/ha-nuliga/compare/v0.4.0...v0.5.0

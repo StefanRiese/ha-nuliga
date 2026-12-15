@@ -25,11 +25,21 @@ from .ics import MAX_ICS_BYTES, parse_team_calendar
 
 APP_PATH = "/cgi-bin/WebObjects/nuLigaHBDE.woa/wa/"  # handball
 _HOST = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)*\.liga\.nu$")
-USER_AGENT = "ha-nuliga"
+# Kept in step with manifest.json (tests check it). The project URL lets the
+# portal's operators see who is calling and how to reach us.
+VERSION = "0.7.0"
+USER_AGENT = f"ha-nuliga/{VERSION} (+https://github.com/StefanRiese/ha-nuliga)"
 
 
 class NuLigaError(Exception):
     """Fetching failed. The message never contains URLs or tokens."""
+
+
+class NuLigaBlocked(NuLigaError):
+    """The portal refused the request (HTTP 403), typically its CDN's bot protection.
+
+    Retrying soon does not help and may prolong the block, so callers back off.
+    """
 
 
 def valid_host(host: str) -> bool:
@@ -76,6 +86,8 @@ class NuLigaApi:
                 allow_redirects=False,
                 headers={"User-Agent": USER_AGENT},
             ) as response:
+                if response.status == 403:
+                    raise NuLigaBlocked("HTTP 403")
                 if response.status != 200:
                     raise NuLigaError(f"HTTP {response.status}")
                 chunks, total = [], 0

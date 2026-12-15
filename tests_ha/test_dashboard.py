@@ -87,6 +87,7 @@ async def test_next_match_card_shows_the_first_round(hass: HomeAssistant, portal
     from datetime import timedelta
 
     entry = await setup(hass)
+    await entry.runtime_data.async_refresh()  # reads the older match reports too
     opponent = "JSGmE Zwingenberg/Alsbach"
     return_game = sorted(
         (m for m in entry.runtime_data.data.meetings if m.involves(opponent)),

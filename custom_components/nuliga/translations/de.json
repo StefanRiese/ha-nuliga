@@ -115,6 +115,10 @@
     }
   },
   "issues": {
+    "portal_blocked": {
+      "title": "nuLiga lehnt Anfragen für {team} ab",
+      "description": "Das Portal {portal} beantwortet die Ligaseiten mit \"Access Denied\" (HTTP 403). Das kommt vom Bot-Schutz des Portals, nicht von Home Assistant. Der Kalender funktioniert weiter, aber Tabelle, Ergebnisse und Tore werden nicht aktualisiert. Die Integration fragt um {retry} erneut und wartet nach jeder weiteren Ablehnung länger. Diese Meldung verschwindet von selbst, sobald das Portal wieder antwortet. Bleibt sie über Tage bestehen, melde es bitte unter https://github.com/StefanRiese/ha-nuliga/issues."
+    },
     "season_ended": {
       "title": "Die Saison von {team} ist vorbei",
       "description": "{team} hat keine anstehenden Spiele mehr und das letzte war vor mehr als drei Wochen. Sobald die neue Saison im Portal angelegt ist, öffne **Einstellungen → Geräte & Dienste → nuLiga**, wähle das Drei-Punkte-Menü dieser Mannschaft und dann **Neu konfigurieren**, um die neue Liga auszuwählen."
@@ -124,7 +128,7 @@
     "step": {
       "init": {
         "title": "Aktualisierung",
-        "description": "Wie oft nuLiga nach neuen Daten gefragt wird. Das Portal ist ein öffentlicher Dienst, deshalb sind mindestens 5 Minuten erlaubt.",
+        "description": "Wie oft nuLiga nach neuen Daten gefragt wird. Das Portal ist ein öffentlicher Dienst, deshalb sind mindestens 10 Minuten erlaubt.",
         "data": {
           "scan_interval": "Aktualisierung",
           "match_day_interval": "Aktualisierung am Spieltag"

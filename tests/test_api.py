@@ -1,6 +1,7 @@
 """NuLigaApi parses pages off the event loop (HACS review: no blocking parse on the loop)."""
 
 import asyncio
+import json
 import threading
 from pathlib import Path
 
@@ -104,3 +105,54 @@ def test_parse_errors_still_propagate():
 
     with pytest.raises(ParseError):
         asyncio.run(main())
+
+
+class FakeResponse:
+    def __init__(self, status, body=b""):
+        self.status, self._body = status, body
+        self.content = self
+
+    async def iter_chunked(self, size):
+        yield self._body
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+
+class FakeSession:
+    def __init__(self, status, body=b""):
+        self.status, self.body, self.headers = status, body, None
+
+    def get(self, url, **kwargs):
+        self.headers = kwargs["headers"]
+        return FakeResponse(self.status, self.body)
+
+
+def test_requests_name_the_integration_and_its_project():
+    session = FakeSession(200, b"ok")
+    asyncio.run(api_module.NuLigaApi(session, HOST)._get(f"https://{HOST}/", 10))
+    agent = session.headers["User-Agent"]
+    assert agent.startswith(f"ha-nuliga/{api_module.VERSION} ")
+    assert "https://github.com/StefanRiese/ha-nuliga" in agent
+
+
+def test_user_agent_version_matches_the_manifest():
+    manifest = Path(__file__).parent.parent / "custom_components" / "nuliga" / "manifest.json"
+    assert json.loads(manifest.read_text())["version"] == api_module.VERSION
+
+
+def test_access_denied_is_its_own_error():
+    api = api_module.NuLigaApi(FakeSession(403), HOST)
+    with pytest.raises(api_module.NuLigaBlocked):
+        asyncio.run(api._get(f"https://{HOST}/", 10))
+    assert issubclass(api_module.NuLigaBlocked, api_module.NuLigaError)
+
+
+def test_other_http_errors_are_not_a_refusal():
+    api = api_module.NuLigaApi(FakeSession(500), HOST)
+    with pytest.raises(api_module.NuLigaError) as error:
+        asyncio.run(api._get(f"https://{HOST}/", 10))
+    assert not isinstance(error.value, api_module.NuLigaBlocked)

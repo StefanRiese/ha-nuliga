@@ -95,6 +95,8 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
         self.rank_history: dict[int, int] = {}
         # Set while the portal refuses us: league pages wait until then.
         self.blocked_until: datetime | None = None
+        # Why the last calendar read failed (an exception's class name), None if it worked.
+        self.calendar_error: str | None = None
         self._backoff: timedelta | None = None
 
     @staticmethod
@@ -143,6 +145,9 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
             )
         if isinstance(calendar, NuLigaBlocked):
             self._refused()
+        self.calendar_error = (
+            type(calendar).__name__ if isinstance(calendar, BaseException) else None
+        )
         if isinstance(calendar, (NuLigaError, ParseError, ValueError)):
             # The calendar is the core data; without it the update fails.
             raise UpdateFailed(f"Calendar refresh failed: {calendar}") from None

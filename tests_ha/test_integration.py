@@ -11,6 +11,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.nuliga.client import ParseError
 from custom_components.nuliga.client.api import NuLigaBlocked, NuLigaError
 from custom_components.nuliga.const import (
     CONF_CHAMPIONSHIP,
@@ -159,6 +160,7 @@ async def test_entities(hass: HomeAssistant, portal) -> None:
         "next_match",
         "countdown",
         "match_today",
+        "portal_problem",
         "last_result",
         "form",
         "match_change",
@@ -746,3 +748,84 @@ async def test_unloading_removes_the_refusal_repair(hass: HomeAssistant, portal)
     assert blocked_issue(hass, entry) is not None
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert blocked_issue(hass, entry) is None
+
+
+# --- portal problem sensor --------------------------------------------------------
+
+
+async def test_portal_problem_is_off_while_everything_works(hass: HomeAssistant, portal) -> None:
+    await setup(hass)
+    state = hass.states.get(entity_ids(hass)["portal_problem"])
+    assert state.state == "off"
+    assert state.attributes["device_class"] == "problem"
+    assert state.attributes["failed"] == [] and state.attributes["reason"] is None
+
+
+async def test_portal_problem_names_a_refusal_and_the_next_attempt(
+    hass: HomeAssistant, portal, freezer
+) -> None:
+    entry = await setup(hass)
+    coordinator = entry.runtime_data
+    schedule, standings = refuse(coordinator)
+    with schedule, standings:
+        await coordinator.async_refresh()
+    state = hass.states.get(entity_ids(hass)["portal_problem"])
+    assert state.state == "on"
+    assert state.attributes["failed"] == ["results", "table"]
+    assert state.attributes["reason"] == "refused"
+    assert state.attributes["next_attempt"] == coordinator.blocked_until.isoformat()
+
+    freezer.move_to("2026-12-02 13:01:00+01:00")
+    await coordinator.async_refresh()
+    assert hass.states.get(entity_ids(hass)["portal_problem"]).state == "off"
+
+
+async def test_portal_problem_stays_available_when_the_calendar_fails(
+    hass: HomeAssistant, portal
+) -> None:
+    entry = await setup(hass)
+    coordinator = entry.runtime_data
+    with patch.object(coordinator.api, "meetings", side_effect=NuLigaError("cannot connect")):
+        await coordinator.async_refresh()
+    ids = entity_ids(hass)
+    assert hass.states.get(ids["next_match"]).state == "unavailable"
+    state = hass.states.get(ids["portal_problem"])
+    assert state.state == "on"
+    assert state.attributes["failed"] == ["calendar"]
+    assert state.attributes["reason"] == "unreachable"
+
+
+async def test_portal_problem_reports_an_unreadable_table(hass: HomeAssistant, portal) -> None:
+    entry = await setup(hass)
+    coordinator = entry.runtime_data
+    with patch.object(coordinator.api, "standings", side_effect=ParseError("layout")):
+        await coordinator.async_refresh()
+    state = hass.states.get(entity_ids(hass)["portal_problem"])
+    assert state.state == "on"
+    assert state.attributes["failed"] == ["table"]
+    assert state.attributes["reason"] == "unreadable"
+
+
+async def test_portal_problem_ignores_a_single_missing_report(hass: HomeAssistant, portal) -> None:
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.nuliga.client.api.NuLigaApi.report_score", side_effect=NuLigaError("x")
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert hass.states.get(entity_ids(hass)["portal_problem"]).state == "off"
+
+
+async def test_portal_problem_reports_refused_reports(hass: HomeAssistant, portal) -> None:
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.nuliga.client.api.NuLigaApi.report_score",
+        side_effect=NuLigaBlocked("HTTP 403"),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    state = hass.states.get(entity_ids(hass)["portal_problem"])
+    assert state.state == "on"
+    assert state.attributes["failed"] == ["reports"] and state.attributes["reason"] == "refused"

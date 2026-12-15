@@ -6,6 +6,15 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-15
+
+### Added
+- **Portal problem** sensor: on while a request to nuLiga fails, with what failed (calendar, results, table or reports) and why (refused, unreachable or unreadable), and after a refusal the time of the next attempt. It stays available when the update fails. A diagnostic entity, so it is hidden from the default dashboard.
+- **Portal problem notification** blueprint: runs your action when requests to the portal fail, for example a message to your phone, and optionally again when it works again. It can wait until the problem has lasted a while, so a single failed update does not wake you.
+
+### Fixed
+- The text of the "nuLiga refuses requests" repair passes Home Assistant's validation again.
+
 ## [0.7.0] - 2026-12-15
 
 ### Added
@@ -112,7 +121,8 @@ First release. Handball portals only; tested with the Hessian handball federatio
 - If the league pages cannot be read, the calendar, next match and countdown keep working; only the result and table sensors become unavailable.
 - Other sports and federations, and options for the poll interval, are planned.
 
-[Unreleased]: https://github.com/StefanRiese/ha-nuliga/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/StefanRiese/ha-nuliga/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/StefanRiese/ha-nuliga/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/StefanRiese/ha-nuliga/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/StefanRiese/ha-nuliga/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/StefanRiese/ha-nuliga/compare/v0.5.0...v0.6.0

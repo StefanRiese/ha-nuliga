@@ -1,6 +1,8 @@
 import asyncio
 import shutil
+from datetime import timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from homeassistant.components.blueprint.models import Blueprint
@@ -10,9 +12,10 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util.yaml import load_yaml
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+from custom_components.nuliga.client.api import NuLigaError
 from custom_components.nuliga.const import EVENT_MATCH_CHANGED
 
-from .test_integration import setup
+from .test_integration import entity_ids, refuse, setup
 
 SOURCE = Path(__file__).parent.parent / "blueprints" / "automation" / "nuliga"
 FILES = sorted(p.name for p in SOURCE.glob("*.yaml"))
@@ -365,3 +368,61 @@ async def test_table_change_only_when_the_place_changes(
     hass.bus.async_fire(EVENT_MATCH_CHANGED, table_event(entry.entry_id))
     await hass.async_block_till_done()
     assert len(seen) == 1 and "Up to place 4" in seen[0]["text"]
+
+
+async def portal_problem(hass: HomeAssistant, tmp_path, inputs: dict | None = None):
+    entry = await setup(hass)
+    install(hass, tmp_path)
+    seen = collect(hass)
+    sensor = entity_ids(hass)["portal_problem"]
+    await use(hass, "portal_problem_notification.yaml", {"sensor": sensor, **(inputs or {})})
+    return entry.runtime_data, seen
+
+
+async def test_portal_problem_notification(hass: HomeAssistant, portal, tmp_path, freezer) -> None:
+    coordinator, seen = await portal_problem(hass, tmp_path)
+    schedule, standings = refuse(coordinator)
+    with schedule, standings:
+        await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    texts = [" ".join(s["text"].split()) for s in seen]
+    assert texts == [
+        "nuLiga refuses requests for TuS Griesheim (männliche Jugend E) (results, table)."
+        " Next attempt at 13:00."
+    ]
+
+    seen.clear()
+    freezer.move_to("2026-12-02 13:01:00+01:00")
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert [" ".join(s["text"].split()) for s in seen] == [
+        "nuLiga works again for TuS Griesheim (männliche Jugend E)."
+    ]
+
+
+async def test_portal_problem_notification_waits_and_skips_short_problems(
+    hass: HomeAssistant, portal, tmp_path, freezer
+) -> None:
+    coordinator, seen = await portal_problem(hass, tmp_path, {"wait": {"minutes": 30}})
+    with patch.object(coordinator.api, "meetings", side_effect=NuLigaError("cannot connect")):
+        await coordinator.async_refresh()
+    await settle(hass)
+    assert seen == []  # not yet: it must last 30 minutes
+
+    freezer.tick(timedelta(minutes=10))
+    async_fire_time_changed(hass)
+    await settle(hass)
+    await coordinator.async_refresh()  # works again: a short problem is not worth a message
+    await settle(hass)
+    assert seen == []
+
+    with patch.object(coordinator.api, "meetings", side_effect=NuLigaError("cannot connect")):
+        await coordinator.async_refresh()
+        await settle(hass)
+        for _ in range(4):  # in steps: the trigger's own timer must see the time pass
+            freezer.tick(timedelta(minutes=8))
+            async_fire_time_changed(hass)
+            await settle(hass)
+    assert [" ".join(s["text"].split()) for s in seen] == [
+        "nuLiga cannot be reached for TuS Griesheim (männliche Jugend E) (calendar)."
+    ]

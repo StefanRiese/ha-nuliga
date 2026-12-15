@@ -1,0 +1,101 @@
+blueprint:
+  name: nuLiga portal problem notification
+  description: >-
+    Runs an action when requests to the nuLiga portal fail (the calendar, the
+    results or the table), for example because the portal refuses them, and
+    optionally again when it works again.
+  domain: automation
+  source_url: https://github.com/StefanRiese/ha-nuliga/blob/master/blueprints/automation/nuliga/portal_problem_notification.yaml
+  input:
+    sensor:
+      name: Portal problem sensor
+      description: The team's "Portal problem" entity.
+      selector:
+        entity:
+          filter:
+            - integration: nuliga
+              domain: binary_sensor
+              device_class: problem
+    wait:
+      name: Only after
+      description: >-
+        Notify only when the problem lasts this long. 0 notifies at the first
+        failed update.
+      default:
+        hours: 0
+        minutes: 0
+        seconds: 0
+      selector:
+        duration: {}
+    resolved:
+      name: Notify when it works again
+      default: true
+      selector:
+        boolean: {}
+    notify:
+      name: Notification
+      description: >-
+        What to do. The variables `problem` (true when it starts, false when it
+        is over), `reason` (refused, unreachable or unreadable), `failed` (the
+        parts that failed: calendar, results, table or reports), `next_attempt`
+        (local time of the next try after a refusal as an ISO string, or empty), `team` and `text`
+        (a ready-made sentence) are available in templates.
+      selector:
+        action: {}
+
+mode: queued
+max: 10
+
+trigger_variables:
+  wait: !input wait
+  notify_resolved: !input resolved
+
+triggers:
+  - trigger: state
+    entity_id: !input sensor
+    from: "off"
+    to: "on"
+    for: !input wait
+    id: problem
+  - trigger: state
+    entity_id: !input sensor
+    from: "on"
+    to: "off"
+    id: resolved
+
+conditions:
+  - condition: template
+    # Report the end only of a problem that was reported, i.e. that lasted the wait.
+    value_template: >-
+      {% set seconds = (wait.hours | default(0)) * 3600 + (wait.minutes | default(0)) * 60
+                       + (wait.seconds | default(0)) %}
+      {{ trigger.id == 'problem'
+         or (notify_resolved
+             and (trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds()
+                 >= seconds) }}
+
+actions:
+  - variables:
+      problem: "{{ trigger.id == 'problem' }}"
+      attributes: "{{ trigger.to_state.attributes if problem else trigger.from_state.attributes }}"
+      reason: "{{ attributes.reason or '' }}"
+      failed: "{{ attributes.failed | default([]) | list }}"
+      next_attempt: >-
+        {{ (attributes.next_attempt | as_datetime | as_local).isoformat() if attributes.next_attempt else '' }}
+      team: "{{ device_attr(trigger.entity_id, 'name') or trigger.entity_id }}"
+      text: >-
+        {% set parts = failed | join(', ') %}
+        {% if not problem %}
+        nuLiga works again for {{ team }}.
+        {% elif reason == 'refused' %}
+        nuLiga refuses requests for {{ team }} ({{ parts }}).
+        {%- if next_attempt %}
+        {%- set at = next_attempt | as_datetime %}
+        Next attempt at {{ at.strftime('%H:%M') if at.date() == now().date() else at.strftime('%d.%m. %H:%M') }}.
+        {%- endif %}
+        {% elif reason == 'unreachable' %}
+        nuLiga cannot be reached for {{ team }} ({{ parts }}).
+        {% else %}
+        nuLiga sent pages that cannot be read for {{ team }} ({{ parts }}). The page layout may have changed.
+        {% endif %}
+  - sequence: !input notify

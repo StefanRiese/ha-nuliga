@@ -88,6 +88,9 @@
       }
     },
     "binary_sensor": {
+      "portal_problem": {
+        "name": "Portalproblem"
+      },
       "match_today": {
         "name": "Spiel heute"
       }

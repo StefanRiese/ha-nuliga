@@ -27,7 +27,7 @@ APP_PATH = "/cgi-bin/WebObjects/nuLigaHBDE.woa/wa/"  # handball
 _HOST = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)*\.liga\.nu$")
 # Kept in step with manifest.json (tests check it). The project URL lets the
 # portal's operators see who is calling and how to reach us.
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 USER_AGENT = f"ha-nuliga/{VERSION} (+https://github.com/StefanRiese/ha-nuliga)"
 
 

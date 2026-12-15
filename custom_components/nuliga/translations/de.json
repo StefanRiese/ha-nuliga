@@ -117,7 +117,7 @@
   "issues": {
     "portal_blocked": {
       "title": "nuLiga lehnt Anfragen für {team} ab",
-      "description": "Das Portal {portal} beantwortet die Ligaseiten mit \"Access Denied\" (HTTP 403). Das kommt vom Bot-Schutz des Portals, nicht von Home Assistant. Der Kalender funktioniert weiter, aber Tabelle, Ergebnisse und Tore werden nicht aktualisiert. Die Integration fragt um {retry} erneut und wartet nach jeder weiteren Ablehnung länger. Diese Meldung verschwindet von selbst, sobald das Portal wieder antwortet. Bleibt sie über Tage bestehen, melde es bitte unter https://github.com/StefanRiese/ha-nuliga/issues."
+      "description": "Das Portal {portal} beantwortet die Ligaseiten mit \"Access Denied\" (HTTP 403). Das kommt vom Bot-Schutz des Portals, nicht von Home Assistant. Der Kalender funktioniert weiter, aber Tabelle, Ergebnisse und Tore werden nicht aktualisiert. Die Integration fragt um {retry} erneut und wartet nach jeder weiteren Ablehnung länger. Diese Meldung verschwindet von selbst, sobald das Portal wieder antwortet. Bleibt sie über Tage bestehen, melde es bitte unter {issues_url}."
     },
     "season_ended": {
       "title": "Die Saison von {team} ist vorbei",

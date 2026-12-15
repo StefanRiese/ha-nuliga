@@ -117,7 +117,7 @@
   "issues": {
     "portal_blocked": {
       "title": "nuLiga refuses requests for {team}",
-      "description": "The portal {portal} answers the league pages with \"Access Denied\" (HTTP 403). This comes from the portal's bot protection, not from Home Assistant. The calendar keeps working, but the table, the results and the goals are not updated. The integration asks again at {retry}, then waits longer after each refusal. This message disappears by itself once the portal answers again. If it stays for days, report it at https://github.com/StefanRiese/ha-nuliga/issues."
+      "description": "The portal {portal} answers the league pages with \"Access Denied\" (HTTP 403). This comes from the portal's bot protection, not from Home Assistant. The calendar keeps working, but the table, the results and the goals are not updated. The integration asks again at {retry}, then waits longer after each refusal. This message disappears by itself once the portal answers again. If it stays for days, report it at {issues_url}."
     },
     "season_ended": {
       "title": "Season of {team} is over",

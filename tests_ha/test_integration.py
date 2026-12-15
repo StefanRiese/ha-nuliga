@@ -649,6 +649,7 @@ async def test_refusal_pauses_the_league_pages_and_raises_a_repair(
     assert issue is not None and issue.translation_key == "portal_blocked"
     assert issue.translation_placeholders["portal"] == "hhv-handball.liga.nu"
     assert issue.translation_placeholders["retry"] == "2026-12-02 13:00"
+    assert issue.translation_placeholders["issues_url"].startswith("https://github.com/")
     assert hass.states.get(entity_ids(hass)["table_rank"]).state == "unavailable"
 
     # While waiting, only the calendar is asked.

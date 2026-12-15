@@ -47,6 +47,7 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+ISSUES_URL = "https://github.com/StefanRiese/ha-nuliga/issues"
 
 
 @dataclass
@@ -261,6 +262,7 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
                 "team": entry.title,
                 "portal": entry.data[CONF_PORTAL],
                 "retry": dt_util.as_local(self.blocked_until).strftime("%Y-%m-%d %H:%M"),
+                "issues_url": ISSUES_URL,
             },
         )
 

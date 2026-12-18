@@ -11,6 +11,7 @@
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.3%2B-18bcf2.svg)](https://www.home-assistant.io)
 [![Status: early release](https://img.shields.io/badge/status-early%20release-orange.svg)](CHANGELOG.md)
 [![Sport: Handball](https://img.shields.io/badge/sport-handball-0f766e.svg)](docs/DATA_SOURCES.md)
+[![Donate: PayPal](https://img.shields.io/badge/donate-PayPal-00457C?logo=paypal)](https://www.paypal.com/paypalme/stefanriese)
 [![Open in the HA marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=StefanRiese&repository=ha-nuliga&category=integration)
 
 Your team's next match, latest result and league table from [nuLiga](https://www.nuliga.de) in Home Assistant. No login and no account needed: the integration only reads public league pages and the team's official calendar feed.
@@ -161,6 +162,10 @@ python scripts/release_notes.py 0.2.0
 ## Contributing
 
 Issues and pull requests are welcome. Add an entry under **Unreleased** in the changelog for every user-visible change.
+
+## Support
+
+If the integration is useful to you, you can [buy me a coffee via PayPal](https://www.paypal.com/paypalme/stefanriese).
 
 ## License
 

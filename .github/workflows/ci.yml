@@ -29,5 +29,6 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - run: pip install pytest-homeassistant-custom-component icalendar beautifulsoup4
+      # habluetooth 10 removed a function that the test plugin still patches.
+      - run: pip install pytest-homeassistant-custom-component icalendar beautifulsoup4 "habluetooth<10"
       - run: python -m pytest -q tests_ha

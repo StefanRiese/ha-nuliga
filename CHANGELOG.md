@@ -6,6 +6,14 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-22
+
+### Changed
+- **Old data instead of "unavailable"**: when nuLiga cannot be read, the entities keep showing the last known matches, results and table until it answers again. The **Portal problem** sensor still turns on, and now lists every part that failed. After a restart of Home Assistant there is no old data until the first successful read.
+
+### Fixed
+- Results that were already known are no longer announced again as new when the portal answers after a failure. Changes made in the meantime are announced once.
+
 ## [0.8.1] - 2026-12-17
 
 ### Changed
@@ -129,7 +137,8 @@ First release. Handball portals only; tested with the Hessian handball federatio
 - If the league pages cannot be read, the calendar, next match and countdown keep working; only the result and table sensors become unavailable.
 - Other sports and federations, and options for the poll interval, are planned.
 
-[Unreleased]: https://github.com/StefanRiese/ha-nuliga/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/StefanRiese/ha-nuliga/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/StefanRiese/ha-nuliga/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/StefanRiese/ha-nuliga/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/StefanRiese/ha-nuliga/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/StefanRiese/ha-nuliga/compare/v0.6.1...v0.7.0

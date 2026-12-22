@@ -3,7 +3,7 @@ from dataclasses import replace
 from datetime import timedelta
 from unittest.mock import patch
 
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
@@ -298,7 +298,59 @@ async def test_html_failure_keeps_calendar(hass: HomeAssistant, portal) -> None:
     assert coordinator.last_update_success
     assert set(coordinator.data.errors) == {"results", "standings"}
     assert len(coordinator.data.meetings) == len(first.meetings)
-    assert events == []
+    assert coordinator.data.results == first.results  # the old data stays
+    assert coordinator.data.standings == first.standings
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert not coordinator.data.errors
+    assert events == []  # known results are not announced again
+
+
+async def test_changes_missed_during_a_failure_are_announced_afterwards(
+    hass: HomeAssistant, portal
+) -> None:
+    entry = await setup(hass)
+    coordinator = entry.runtime_data
+    events = []
+    hass.bus.async_listen(EVENT_MATCH_CHANGED, events.append)
+    results = list(coordinator.data.results)
+    ours = next(i for i, r in enumerate(results) if not r.played and r.home == "TuS Griesheim")
+    results[ours] = replace(results[ours], home_points=2, away_points=0)
+    with patch.object(coordinator.api, "schedule", side_effect=NuLigaError("x")):
+        await coordinator.async_refresh()
+    with patch.object(coordinator.api, "schedule", return_value=results):
+        await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert [(e.data["change"], e.data["number"]) for e in events] == [
+        ("result", results[ours].number)
+    ]
+
+
+async def test_calendar_failure_keeps_old_matches_and_reads_the_rest(
+    hass: HomeAssistant, portal
+) -> None:
+    entry = await setup(hass)
+    coordinator = entry.runtime_data
+    first = coordinator.data
+    rows = [replace(r, played=r.played + 1) for r in first.standings]
+    with patch.object(
+        coordinator.api, "meetings", side_effect=NuLigaError("x")
+    ), patch.object(coordinator.api, "standings", return_value=rows):
+        await coordinator.async_refresh()
+    assert coordinator.last_update_success
+    assert coordinator.data.meetings == first.meetings
+    assert coordinator.data.standings == rows
+    assert coordinator.data.errors == {"calendar": "NuLigaError"}
+
+
+async def test_first_calendar_failure_retries_the_setup(hass: HomeAssistant, portal) -> None:
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.nuliga.client.api.NuLigaApi.meetings", side_effect=NuLigaError("x")
+    ):
+        assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
 
 
 async def test_new_result_fires_event(hass: HomeAssistant, portal) -> None:
@@ -652,7 +704,7 @@ async def test_refusal_pauses_the_league_pages_and_raises_a_repair(
     assert issue.translation_placeholders["portal"] == "hhv-handball.liga.nu"
     assert issue.translation_placeholders["retry"] == "2026-12-02 13:00"
     assert issue.translation_placeholders["issues_url"].startswith("https://github.com/")
-    assert hass.states.get(entity_ids(hass)["table_rank"]).state == "unavailable"
+    assert hass.states.get(entity_ids(hass)["table_rank"]).state == "5"  # the old data
 
     # While waiting, only the calendar is asked.
     freezer.move_to("2026-12-02 12:59:00+01:00")
@@ -671,7 +723,7 @@ async def test_refusal_pauses_the_league_pages_and_raises_a_repair(
     assert not coordinator.data.errors
     assert coordinator.blocked_until is None
     assert blocked_issue(hass, entry) is None
-    assert hass.states.get(entity_ids(hass)["table_rank"]).state != "unavailable"
+    assert hass.states.get(entity_ids(hass)["table_rank"]).state == "5"
 
 
 async def test_the_wait_doubles_with_every_refusal(hass: HomeAssistant, portal, freezer) -> None:
@@ -715,14 +767,17 @@ async def test_refused_report_stops_reading_reports(hass: HomeAssistant, portal)
     assert blocked_issue(hass, entry) is not None
 
 
-async def test_refused_calendar_fails_the_update_and_raises_a_repair(
+async def test_refused_calendar_keeps_old_data_and_raises_a_repair(
     hass: HomeAssistant, portal
 ) -> None:
     entry = await setup(hass)
     coordinator = entry.runtime_data
-    with patch.object(coordinator.api, "meetings", side_effect=NuLigaBlocked("HTTP 403")):
+    with patch.object(
+        coordinator.api, "meetings", side_effect=NuLigaBlocked("HTTP 403")
+    ), patch.object(coordinator.api, "report_score") as reports:
         await coordinator.async_refresh()
-    assert not coordinator.last_update_success
+    assert not reports.called  # refused: do not ask for more
+    assert coordinator.last_update_success and coordinator.data.meetings
     assert blocked_issue(hass, entry) is not None
 
 
@@ -780,7 +835,7 @@ async def test_portal_problem_names_a_refusal_and_the_next_attempt(
     assert hass.states.get(entity_ids(hass)["portal_problem"]).state == "off"
 
 
-async def test_portal_problem_stays_available_when_the_calendar_fails(
+async def test_portal_problem_is_on_while_the_old_calendar_is_shown(
     hass: HomeAssistant, portal
 ) -> None:
     entry = await setup(hass)
@@ -788,7 +843,7 @@ async def test_portal_problem_stays_available_when_the_calendar_fails(
     with patch.object(coordinator.api, "meetings", side_effect=NuLigaError("cannot connect")):
         await coordinator.async_refresh()
     ids = entity_ids(hass)
-    assert hass.states.get(ids["next_match"]).state == "unavailable"
+    assert hass.states.get(ids["next_match"]).state.startswith("2026-12-06T09:00")
     state = hass.states.get(ids["portal_problem"])
     assert state.state == "on"
     assert state.attributes["failed"] == ["calendar"]

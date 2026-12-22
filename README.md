@@ -40,7 +40,7 @@ First target is handball on the Hessian federation (HHV) portal, starting with *
 
 A match decided without playing (a team did not show up, or a ruling) counts like the table counts it, as 2:0 in league points, and is marked `walkover` on the last-result sensor. It has no match report, so it has no goals. A match of a withdrawn team is void and not counted.
 
-If the league pages cannot be read, the calendar, next match and countdown keep working and only the result and table sensors become unavailable.
+If the calendar or the league pages cannot be read, the entities keep showing the last known data until the portal answers again; the *Portal problem* sensor tells you when that is the case. The last known data is not kept across a restart of Home Assistant (except goals and the table trend): until the first successful read after it, the result and table sensors are unavailable.
 
 ### Entities per team
 
@@ -70,7 +70,7 @@ Open **Settings → Devices & services → nuLiga**, choose **Configure** on the
 
 ### When the portal refuses requests
 
-nuLiga's portal sits behind bot protection that sometimes answers "Access Denied" (HTTP 403). The calendar usually keeps working, but the table, the results and the goals stop updating. The integration then leaves the league pages alone for an hour, doubling the wait after every further refusal up to a day, and shows a repair under **Settings → Repairs** with the time of the next attempt. The repair disappears once the portal answers again. Every request names the integration and this project's page in its User-Agent, so the portal's operators can see who is asking. To be notified when this happens, use the *Portal problem* blueprint below.
+nuLiga's portal sits behind bot protection that sometimes answers "Access Denied" (HTTP 403). The calendar usually keeps working, but the table, the results and the goals stop updating and stay at their last known values. The integration then leaves the league pages alone for an hour, doubling the wait after every further refusal up to a day, and shows a repair under **Settings → Repairs** with the time of the next attempt. The repair disappears once the portal answers again. Every request names the integration and this project's page in its User-Agent, so the portal's operators can see who is asking. To be notified when this happens, use the *Portal problem* blueprint below.
 
 ### Event data
 

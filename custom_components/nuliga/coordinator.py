@@ -52,6 +52,12 @@ ISSUES_URL = "https://github.com/StefanRiese/ha-nuliga/issues"
 
 @dataclass
 class TeamData:
+    """What the entities show. A part that could not be read keeps its last known data.
+
+    ``errors`` names the parts that failed in the last refresh; ``results`` and
+    ``standings`` are None only if they have not been read since the start.
+    """
+
     meetings: list[Meeting]
     results: list[Result] | None = None
     standings: list[StandingsRow] | None = None
@@ -95,8 +101,6 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
         self.rank_history: dict[int, int] = {}
         # Set while the portal refuses us: league pages wait until then.
         self.blocked_until: datetime | None = None
-        # Why the last calendar read failed (an exception's class name), None if it worked.
-        self.calendar_error: str | None = None
         self._backoff: timedelta | None = None
 
     @staticmethod
@@ -145,15 +149,17 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
             )
         if isinstance(calendar, NuLigaBlocked):
             self._refused()
-        self.calendar_error = (
-            type(calendar).__name__ if isinstance(calendar, BaseException) else None
-        )
-        if isinstance(calendar, (NuLigaError, ParseError, ValueError)):
-            # The calendar is the core data; without it the update fails.
-            raise UpdateFailed(f"Calendar refresh failed: {calendar}") from None
-        if isinstance(calendar, BaseException):
-            raise calendar
         errors: dict[str, str] = {}
+        if isinstance(calendar, (NuLigaError, ParseError, ValueError)):
+            if self.data is None:
+                # The calendar is the core data; without any the setup is retried.
+                raise UpdateFailed(f"Calendar refresh failed: {calendar}") from None
+            if "calendar" not in self.data.errors:  # log once, not at every refresh
+                _LOGGER.warning("Calendar refresh failed, keeping the old data: %s", calendar)
+            errors["calendar"] = type(calendar).__name__
+            calendar = self.data.meetings
+        elif isinstance(calendar, BaseException):
+            raise calendar
         for name, value in (("results", schedule), ("standings", standings)):
             if isinstance(value, (NuLigaError, ParseError)):
                 errors[name] = type(value).__name__
@@ -171,6 +177,10 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
             await self._update_goals(results, errors)
         if standing_rows is not None:
             await self._record_rank(standing_rows)
+        if self.data is not None:
+            # Only now: old data must not count as an answer or be recorded again.
+            results = self.data.results if results is None else results
+            standing_rows = self.data.standings if standing_rows is None else standing_rows
         new = TeamData(calendar, results, standing_rows, dict(self._goals), errors)
         self.update_interval = self._next_interval(new)
         self._update_repair_issue(new)
@@ -210,6 +220,8 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
         ]
         # Newest first: a match just played gets its goals at once, older ones follow.
         wanted.sort(key=lambda r: (r.start is not None, r.start or 0), reverse=True)
+        if self._backing_off():
+            wanted = []  # the calendar was just refused: do not ask for more
         failed = 0
         for result in wanted[:MAX_REPORTS_PER_REFRESH]:
             try:
@@ -303,7 +315,7 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
             self.data.meetings,
             new.meetings,
             self.data.results or [],
-            new.results if new.results is not None else (self.data.results or []),
+            new.results or [],
             dt_util.now(),
             team,
         )

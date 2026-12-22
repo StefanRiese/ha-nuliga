@@ -44,7 +44,7 @@ class MatchTodaySensor(NuLigaEntity, BinarySensorEntity):
 # reached, or sent a page that could not be read (its layout may have changed).
 _REASONS = {"NuLigaBlocked": "refused", "NuLigaError": "unreachable"}
 # The parts of the data, in the order they are listed, and their error keys.
-_PARTS = (("results", "results"), ("table", "standings"))
+_PARTS = (("calendar", "calendar"), ("results", "results"), ("table", "standings"))
 
 
 def _reason(error: str) -> str:
@@ -54,7 +54,8 @@ def _reason(error: str) -> str:
 class PortalProblemSensor(NuLigaEntity, BinarySensorEntity):
     """On while a request to the portal fails: the calendar, the results or the table.
 
-    It stays available when the update fails, because that is when it matters.
+    The other entities keep showing the last known data then, so this is what tells
+    that it is old. It stays available even when the whole update fails.
     Match reports that cannot be read do not count: a single missing report is not
     worth an alarm, and a refusal of reports turns this on through the backoff.
     """
@@ -74,9 +75,6 @@ class PortalProblemSensor(NuLigaEntity, BinarySensorEntity):
     def _failures(self) -> dict[str, str]:
         """Failed part -> reason."""
         coordinator = self.coordinator
-        if coordinator.calendar_error is not None:
-            # The update stopped there: the other parts were not read this time.
-            return {"calendar": _reason(coordinator.calendar_error)}
         if not coordinator.last_update_success:
             return {"calendar": "unreadable"}
         errors = coordinator.data.errors

@@ -135,11 +135,19 @@ def season_ended(meetings: list[Meeting], now: datetime, grace_days: int = 21) -
     return now - max(m.end for m in live) > timedelta(days=grace_days)
 
 
-def is_match_today(meetings: list[Meeting], now: datetime) -> bool:
-    return any(
-        not m.cancelled and (m.start.astimezone(now.tzinfo).date() == now.date() or m.start <= now < m.end)
+def match_today(meetings: list[Meeting], now: datetime) -> Meeting | None:
+    """Today's running or next match; the last one once all of today's are over."""
+    today = [
+        m
         for m in meetings
-    )
+        if not m.cancelled
+        and (m.start.astimezone(now.tzinfo).date() == now.date() or m.start <= now < m.end)
+    ]
+    return next_meeting(today, now) or max(today, key=lambda m: m.start, default=None)
+
+
+def is_match_today(meetings: list[Meeting], now: datetime) -> bool:
+    return match_today(meetings, now) is not None
 
 
 def minutes_until(meeting: Meeting, now: datetime) -> int:

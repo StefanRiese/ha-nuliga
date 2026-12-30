@@ -93,6 +93,8 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
         self.last_change = None
         self.changes: list[dict] = []
         self._goals: dict[str, Goals] = {}
+        # How often a report could not be read since the start.
+        self._report_failures: dict[str, int] = {}
         self._store: Store[dict[str, list]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.goals")
         self._rank_store: Store[dict[str, int]] = Store(
             hass, 1, f"{DOMAIN}.{entry.entry_id}.ranks"
@@ -220,6 +222,8 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
         ]
         # Newest first: a match just played gets its goals at once, older ones follow.
         wanted.sort(key=lambda r: (r.start is not None, r.start or 0), reverse=True)
+        # Reports that failed before wait behind the others, so they cannot block them.
+        wanted.sort(key=lambda r: self._report_failures.get(r.report_id, 0))
         if self._backing_off():
             wanted = []  # the calendar was just refused: do not ask for more
         failed = 0
@@ -228,6 +232,7 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
                 self._goals[result.report_id] = await self.api.report_score(
                     result.report_id, data[CONF_CHAMPIONSHIP], data[CONF_GROUP]
                 )
+                self._report_failures.pop(result.report_id, None)
                 changed = True
             except NuLigaBlocked:
                 failed += 1
@@ -235,6 +240,9 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
                 break  # the remaining reports would be refused as well
             except (NuLigaError, ParseError):
                 failed += 1
+                self._report_failures[result.report_id] = (
+                    self._report_failures.get(result.report_id, 0) + 1
+                )
         if failed:
             errors["goals"] = f"{failed} reports unavailable"
         if changed:
@@ -311,10 +319,12 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
 
     def _fire_changes(self, new: TeamData) -> None:
         team = self.config_entry.data[CONF_TEAM_NAME]
+        # Results read for the first time since the start are not news.
+        known = new.results if self.data.results is None else self.data.results
         changes = detect_changes(
             self.data.meetings,
             new.meetings,
-            self.data.results or [],
+            known or [],
             new.results or [],
             dt_util.now(),
             team,

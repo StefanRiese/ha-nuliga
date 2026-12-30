@@ -104,6 +104,7 @@ triggers:
       {{ start is not none and 0 < (start - now()).total_seconds() <= check_minutes * 60 }}
   - trigger: state
     entity_id: !input next_match
+    id: changed
 
 variables:
   match: !input next_match
@@ -111,6 +112,25 @@ variables:
   check_minutes_value: !input check_before
 
 conditions:
+  # The state trigger is for a match that got a new time or hall while the old one was already
+  # within the time above. Other attribute changes must not start the wait again, and
+  # everything else is up to the template trigger.
+  - condition: template
+    value_template: >-
+      {% if trigger.id != 'changed' %}
+        true
+      {% elif not trigger.from_state or not trigger.to_state %}
+        false
+      {% else %}
+        {% set old = trigger.from_state %}
+        {% set new = trigger.to_state %}
+        {% set old_start = old.state | as_datetime(none) %}
+        {{ old_start is not none
+           and 0 < (old_start - now()).total_seconds() <= check_minutes_value * 60
+           and (old.state != new.state
+                or old.attributes.get('venue') != new.attributes.get('venue')
+                or old.attributes.get('address') != new.attributes.get('address')) }}
+      {% endif %}
   - condition: template
     value_template: >-
       {% set start = states(match) | as_datetime(none) %}
@@ -153,6 +173,16 @@ actions:
         Leave at {{ leave_time }} for the match against {{ opponent }}
         ({{ start }}, {{ venue }}, {{ address }}). The drive takes about
         {{ travel_minutes }} minutes.
+  # The sensor was unavailable for a moment (a reload or restart) and the message for this
+  # match was due a while ago: it has been sent. Shortly after the time to leave it is sent
+  # again rather than not at all, because a restart may have ended the wait.
+  - condition: template
+    value_template: >-
+      {% set back = trigger.from_state is defined and trigger.from_state
+                    and trigger.from_state.state in ['unavailable', 'unknown'] %}
+      {% set last = as_timestamp(this.attributes.last_triggered, 0) if this else 0 %}
+      {{ not (back and last >= start_ts | float - check_minutes_value * 60
+              and now().timestamp() - leave_ts | float > 600) }}
   - delay:
       seconds: "{{ [leave_ts | float - now().timestamp(), 0] | max | int }}"
   # The match may have been rescheduled or cancelled while waiting.

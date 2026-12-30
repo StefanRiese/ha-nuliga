@@ -118,14 +118,20 @@ def parse_standings(html: str) -> list[StandingsRow]:
     table = next((t for t in _tables(html) if "Rang" in _text(t.find("tr"))), None)
     if table is None:
         raise ParseError("standings table not found")
+    # Leagues that count goals have "Tore" and "+/-" columns before "Punkte", so the
+    # points are found by their header. Counted from the end, where they stand.
+    headers = [_text(c) for c in table.find("tr").find_all(["th", "td"])]
+    if "Punkte" not in headers:
+        raise ParseError("points column not found")
+    points_column = headers.index("Punkte") - len(headers)
     rows = []
     for row in table.find_all("tr")[1:]:
-        values = [_text(c) for c in row.find_all("td")]
-        values = [v for v in values if v]
-        # rank, team, played, won, drawn, lost, "for:against"
+        cells = [_text(c) for c in row.find_all("td")]
+        values = [v for v in cells if v]
+        # rank, team, played, won, drawn, lost, then goals (not in every league) and points
         if len(values) < 7 or not values[0].isdigit():
             continue
-        points = _SCORE.match(values[6])
+        points = _SCORE.match(cells[points_column])
         if not points:
             continue
         rows.append(

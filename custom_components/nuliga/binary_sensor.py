@@ -6,7 +6,7 @@ from homeassistant.components.binary_sensor import BinarySensorDeviceClass, Bina
 from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
 
-from .client.logic import is_match_today, next_meeting
+from .client.logic import is_match_today, match_today
 from .coordinator import NuLigaConfigEntry
 from .entity import NuLigaEntity
 
@@ -29,8 +29,8 @@ class MatchTodaySensor(NuLigaEntity, BinarySensorEntity):
 
     @property
     def extra_state_attributes(self):
-        meeting = next_meeting(self.coordinator.data.meetings, dt_util.now())
-        if meeting is None or not self.is_on:
+        meeting = match_today(self.coordinator.data.meetings, dt_util.now())
+        if meeting is None:
             return None
         return {
             "start": meeting.start.isoformat(),

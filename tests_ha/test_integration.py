@@ -11,7 +11,8 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.nuliga.client import ParseError
+from custom_components.nuliga.calendar import _league_event
+from custom_components.nuliga.client import Goals, ParseError, Result
 from custom_components.nuliga.client.api import NuLigaBlocked, NuLigaError
 from custom_components.nuliga.const import (
     CONF_CHAMPIONSHIP,
@@ -205,6 +206,13 @@ async def test_match_today_and_countdown(hass: HomeAssistant, portal, freezer) -
     await hass.async_block_till_done()
     assert hass.states.get(ids["match_today"]).state == "on"
     assert float(hass.states.get(ids["countdown"]).state) == 0
+    freezer.move_to("2026-12-06 20:00:00+01:00")  # over: still today's match, not the next one
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+    today = hass.states.get(ids["match_today"])
+    assert today.state == "on"
+    assert today.attributes["opponent"] == "TG Eberstadt II"
+    assert today.attributes["start"].startswith("2026-12-06T10:00")
 
 
 # --- goals from match reports --------------------------------------------------
@@ -255,6 +263,30 @@ async def test_failed_report_is_not_fatal(hass: HomeAssistant, portal) -> None:
     ids = entity_ids(hass)
     assert hass.states.get(ids["last_result"]).state in {"win", "draw", "loss"}
     assert "goal_difference" not in hass.states.get(ids["table_rank"]).attributes
+
+
+async def test_unreadable_reports_do_not_block_older_ones(hass: HomeAssistant, portal) -> None:
+    broken: set[str] = set()
+
+    async def report(self, report_id, championship, group):
+        if len(broken) < MAX_REPORTS_PER_REFRESH:
+            broken.add(report_id)  # the newest ones, asked for first
+        if report_id in broken:
+            raise ParseError("x")
+        return Goals(22, 18)
+
+    with patch("custom_components.nuliga.client.api.NuLigaApi.report_score", report):
+        entry = await setup(hass)
+        coordinator = entry.runtime_data
+        assert len(broken) == MAX_REPORTS_PER_REFRESH and not coordinator.data.goals
+        await coordinator.async_refresh()
+        assert len(coordinator.data.goals) == 3  # the three older ones
+        assert not broken & set(coordinator.data.goals)
+        broken_before = set(broken)
+        broken.clear()
+        broken.update({"a", "b", "c"})  # the reports are readable now
+        await coordinator.async_refresh()
+        assert broken_before <= set(coordinator.data.goals)
 
 
 # --- repair issue ---------------------------------------------------------------
@@ -324,6 +356,32 @@ async def test_changes_missed_during_a_failure_are_announced_afterwards(
     assert [(e.data["change"], e.data["number"]) for e in events] == [
         ("result", results[ours].number)
     ]
+
+
+async def test_results_first_read_after_a_failed_start_are_not_announced(
+    hass: HomeAssistant, portal
+) -> None:
+    events = []
+    hass.bus.async_listen(EVENT_MATCH_CHANGED, events.append)
+    with patch(
+        "custom_components.nuliga.client.api.NuLigaApi.schedule", side_effect=NuLigaError("x")
+    ):
+        entry = await setup(hass)
+    coordinator = entry.runtime_data
+    assert coordinator.data.results is None
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert coordinator.data.results
+    assert events == []
+
+    # a result that appears after that is news
+    results = list(coordinator.data.results)
+    ours = next(i for i, r in enumerate(results) if not r.played and r.home == "TuS Griesheim")
+    results[ours] = replace(results[ours], home_points=2, away_points=0)
+    with patch.object(coordinator.api, "schedule", return_value=results):
+        await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert [e.data["number"] for e in events] == [results[ours].number]
 
 
 async def test_calendar_failure_keeps_old_matches_and_reads_the_rest(
@@ -617,6 +675,13 @@ async def test_league_calendar_lists_other_teams_too(hass: HomeAssistant, portal
 
 
 # --- refresh button, diagnostics, league change ---------------------------------
+
+
+async def test_league_calendar_names_goals_a_result(hass: HomeAssistant, portal) -> None:
+    result = Result(1, dt_util.now(), "", "A", "B", 32, 30)
+    assert "Result 32:30" in _league_event(result, {}).description
+    points = replace(result, home_points=2, away_points=0)
+    assert "League points 2:0" in _league_event(points, {}).description
 
 
 async def test_refresh_button_fetches_again(hass: HomeAssistant, portal) -> None:

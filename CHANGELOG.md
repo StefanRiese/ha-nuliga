@@ -6,6 +6,16 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-30
+
+### Fixed
+- **Points in leagues that count goals**: the table showed the goals (113:104) as league points (6:2) when nuLiga lists goals in the table. The points, the gaps to the other teams and the table notifications were wrong there. The league calendar no longer calls the goals of such a league "League points".
+- Results that were played long ago are no longer announced as new when the portal did not answer at the start of Home Assistant and does later.
+- **Match today** keeps showing today's match after it is over, instead of the details of the next one.
+- **Goals**: match reports that cannot be read no longer keep older ones from being read.
+- **Match reminder** blueprint: reminds you again when a match is rescheduled or cancelled within the reminder time and the next one is within it too. Import the blueprint again to get this.
+- **Time to leave** blueprint: no second message after the time to leave when details of the match change or the sensor is unavailable for a moment. Import the blueprint again to get this.
+
 ## [0.9.1] - 2026-12-30
 
 ### Fixed

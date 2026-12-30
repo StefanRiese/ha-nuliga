@@ -37,7 +37,11 @@ class Meeting:
 
 @dataclass(frozen=True)
 class Result:
-    """A row of the league schedule page. Points are league points (e.g. 2:0)."""
+    """A row of the league schedule page.
+
+    ``home_points`` and ``away_points`` hold the page's score: league points (e.g. 2:0) in
+    leagues that do not publish goals, else the goals (e.g. 32:30).
+    """
 
     number: int
     start: datetime | None
@@ -53,6 +57,11 @@ class Result:
     @property
     def played(self) -> bool:
         return self.home_points is not None
+
+    @property
+    def score_is_goals(self) -> bool:
+        """The score is in goals: league points of a match always add up to 2."""
+        return self.played and self.home_points + self.away_points != 2
 
     @property
     def walkover(self) -> bool:

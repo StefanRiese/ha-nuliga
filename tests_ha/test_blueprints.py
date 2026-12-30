@@ -162,6 +162,36 @@ async def test_match_reminder(hass: HomeAssistant, tmp_path, freezer) -> None:
     await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)
 
 
+async def test_match_reminder_when_the_next_match_changes(
+    hass: HomeAssistant, tmp_path, freezer
+) -> None:
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    install(hass, tmp_path)
+    seen = collect(hass)
+    freezer.move_to("2026-12-05 09:00:00+01:00")
+    hass.states.async_set(MATCH, "2026-12-06T09:00:00+00:00", AWAY)  # Sunday 10:00
+    await use(hass, "match_reminder.yaml", {"next_match": MATCH, "lead_time": 1440})
+    await tick(hass, freezer, "2026-12-05 10:30:00+01:00")
+    assert len(seen) == 1
+
+    hass.states.async_set(MATCH, "2026-12-06T08:00:00+00:00", AWAY)  # moved to 9:00
+    await settle(hass)
+    assert len(seen) == 2 and "at 09:00" in seen[1]["text"]
+
+    hass.states.async_set(MATCH, "2026-12-06T12:00:00+00:00", AWAY)  # 13:00: not yet due
+    await settle(hass)
+    assert len(seen) == 2
+    await tick(hass, freezer, "2026-12-05 13:01:00+01:00")
+    assert len(seen) == 3 and "at 13:00" in seen[2]["text"]
+
+    # the match runs, then the sensor moves on to one that is within the lead time as well
+    await tick(hass, freezer, "2026-12-06 13:01:00+01:00")
+    hass.states.async_set(MATCH, "2026-12-07T09:00:00+00:00", AWAY)
+    await settle(hass)
+    assert len(seen) == 4  # once, although both triggers see it
+    await stop(hass)
+
+
 # --- time to leave -------------------------------------------------------------------
 
 AWAY = {
@@ -304,6 +334,63 @@ async def test_leave_for_match_follows_a_rescheduled_match(
     assert seen == []
     await tick(hass, freezer, "2026-12-06 09:50:30+01:00")  # 11:00 - 30 - 40 min
     assert len(seen) == 1 and "Leave at 09:50" in seen[0]["text"]
+    await stop(hass)
+
+
+async def leave_message_sent(hass: HomeAssistant, tmp_path, freezer) -> tuple[list, list]:
+    """The message for the 10:00 match has been sent at 08:50."""
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    install(hass, tmp_path)
+    seen = collect(hass)
+    calls = fake_google(hass, 40)
+    freezer.move_to("2026-12-06 06:00:00+01:00")
+    hass.states.async_set(MATCH, "2026-12-06T09:00:00+00:00", AWAY)
+    await use(hass, "leave_for_match.yaml", LEAVE)
+    await tick(hass, freezer, "2026-12-06 07:30:00+01:00")
+    await tick(hass, freezer, "2026-12-06 08:50:30+01:00")
+    assert len(seen) == 1
+    return seen, calls
+
+
+async def test_leave_for_match_is_sent_once(hass: HomeAssistant, tmp_path, freezer) -> None:
+    seen, calls = await leave_message_sent(hass, tmp_path, freezer)
+    await tick(hass, freezer, "2026-12-06 09:15:00+01:00")
+    hass.states.async_set(
+        MATCH, "2026-12-06T09:00:00+00:00", {**AWAY, "previous_goals": "22:18"}
+    )
+    await settle(hass)
+    assert len(seen) == 1 and len(calls) == 1
+
+    hass.states.async_set(MATCH, "unavailable")
+    await settle(hass)
+    hass.states.async_set(MATCH, "2026-12-06T09:00:00+00:00", AWAY)
+    await settle(hass)
+    assert len(seen) == 1
+    await stop(hass)
+
+
+async def test_leave_for_match_reports_a_new_hall(hass: HomeAssistant, tmp_path, freezer) -> None:
+    seen, _ = await leave_message_sent(hass, tmp_path, freezer)
+    hass.states.async_set(MATCH, "2026-12-06T09:00:00+00:00", {**AWAY, "venue": "Other hall"})
+    await settle(hass)
+    assert len(seen) == 2 and "Other hall" in seen[1]["text"]
+    await stop(hass)
+
+
+async def test_leave_for_match_is_sent_when_the_sensor_comes_back_late(
+    hass: HomeAssistant, tmp_path, freezer
+) -> None:
+    """Never announced so far: a late message is better than none."""
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    install(hass, tmp_path)
+    seen = collect(hass)
+    fake_google(hass, 40)
+    freezer.move_to("2026-12-06 09:15:00+01:00")
+    hass.states.async_set(MATCH, "unavailable")
+    await use(hass, "leave_for_match.yaml", LEAVE)
+    hass.states.async_set(MATCH, "2026-12-06T09:00:00+00:00", AWAY)
+    await settle(hass)
+    assert len(seen) == 1
     await stop(hass)
 
 

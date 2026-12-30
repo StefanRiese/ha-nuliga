@@ -46,6 +46,30 @@ triggers:
     value_template: >-
       {% set start = states(next_match_entity) | as_datetime(none) %}
       {{ start is not none and 0 < (start - now()).total_seconds() <= lead_minutes * 60 }}
+  - trigger: state
+    entity_id: !input next_match
+    id: changed
+
+variables:
+  lead_minutes_value: !input lead_time
+
+conditions:
+  # The template trigger stays quiet when the next match changes while the old one was
+  # already within the lead time (rescheduled or cancelled). Only that case counts here.
+  - condition: template
+    value_template: >-
+      {% if trigger.id != 'changed' %}
+        true
+      {% elif not trigger.from_state or not trigger.to_state
+              or trigger.from_state.state == trigger.to_state.state %}
+        false
+      {% else %}
+        {% set old = trigger.from_state.state | as_datetime(none) %}
+        {% set new = trigger.to_state.state | as_datetime(none) %}
+        {{ old is not none and new is not none
+           and 0 < (old - now()).total_seconds() <= lead_minutes_value * 60
+           and 0 < (new - now()).total_seconds() <= lead_minutes_value * 60 }}
+      {% endif %}
 
 actions:
   - variables:

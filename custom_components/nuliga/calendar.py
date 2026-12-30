@@ -64,7 +64,8 @@ def _league_event(result: Result, goals) -> CalendarEvent:
         if known is not None:
             lines.append(f"Result {known.home}:{known.away}")
         else:
-            lines.append(f"League points {result.home_points}:{result.away_points}")
+            label = "Result" if result.score_is_goals else "League points"
+            lines.append(f"{label} {result.home_points}:{result.away_points}")
     return CalendarEvent(
         start=result.start,
         end=league_match_end(result, LEAGUE_MATCH_MINUTES),

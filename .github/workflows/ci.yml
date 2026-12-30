@@ -29,6 +29,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      # habluetooth 10 removed a function that the test plugin still patches.
-      - run: pip install pytest-homeassistant-custom-component icalendar beautifulsoup4 "habluetooth<10"
+      # Second install: the dependency versions this Home Assistant release was built with
+      # (its package_constraints.txt). Without them, pip takes the newest ones (habluetooth),
+      # which may not fit the test plugin.
+      - run: |
+          pip install pytest-homeassistant-custom-component icalendar beautifulsoup4
+          constraints=$(python -c 'import importlib.util, pathlib; print(pathlib.Path(importlib.util.find_spec("homeassistant").origin).with_name("package_constraints.txt"))')
+          pip install -c "$constraints" pytest-homeassistant-custom-component icalendar beautifulsoup4
       - run: python -m pytest -q tests_ha

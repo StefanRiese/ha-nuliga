@@ -12,9 +12,12 @@ import aiohttp
 
 from .html import (
     MAX_HTML_BYTES,
+    SCHEDULE_VIEWS,
+    ParseError,
     parse_club_search,
     parse_club_teams,
     parse_federation,
+    parse_full_schedule_view,
     parse_group_teams,
     parse_report_score,
     parse_schedule,
@@ -27,7 +30,7 @@ APP_PATH = "/cgi-bin/WebObjects/nuLigaHBDE.woa/wa/"  # handball
 _HOST = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)*\.liga\.nu$")
 # Kept in step with manifest.json (tests check it). The project URL lets the
 # portal's operators see who is calling and how to reach us.
-VERSION = "0.9.0"
+VERSION = "0.9.1"
 USER_AGENT = f"ha-nuliga/{VERSION} (+https://github.com/StefanRiese/ha-nuliga)"
 
 
@@ -72,6 +75,8 @@ class NuLigaApi:
             raise NuLigaError("invalid portal")
         self._session, self.host = session, host
         self._run_job: RunJob = run_job or asyncio.to_thread
+        # The displayTyp that holds the full schedule, for groups where it is not the usual one.
+        self._schedule_views: dict[tuple[str, str], str] = {}
 
     def _url(self, page: str, **params: str) -> str:
         return f"https://{self.host}{APP_PATH}{page}?{urlencode(params, quote_via=quote)}"
@@ -133,17 +138,37 @@ class NuLigaApi:
         html = await self._html(self._url("groupPage", championship=championship, group=group))
         return await self._parse(parse_standings, html)
 
-    async def schedule(self, championship: str, group: str):
-        html = await self._html(
+    async def _schedule_page(self, view: str, championship: str, group: str) -> str:
+        return await self._html(
             self._url(
                 "groupPage",
-                displayTyp="vorrunde",
+                displayTyp=view,
                 displayDetail="meetings",
                 championship=championship,
                 group=group,
             )
         )
-        return await self._parse(parse_schedule, html)
+
+    async def schedule(self, championship: str, group: str):
+        """Every match of the group.
+
+        Usually under ``vorrunde``. For a main round after a qualification round that
+        page is empty and links to ``rueckrunde`` instead; the view that worked is
+        remembered, so only the first read needs a second request.
+        """
+        key = (championship, group)
+        view = self._schedule_views.get(key, SCHEDULE_VIEWS[0])
+        html = await self._schedule_page(view, championship, group)
+        try:
+            return await self._parse(parse_schedule, html)
+        except ParseError:
+            linked = await self._parse(parse_full_schedule_view, html)
+            if linked is None or linked == view:
+                raise
+        html = await self._schedule_page(linked, championship, group)
+        results = await self._parse(parse_schedule, html)
+        self._schedule_views[key] = linked
+        return results
 
     async def report_score(self, report_id: str, championship: str, group: str):
         if not report_id.isdigit():

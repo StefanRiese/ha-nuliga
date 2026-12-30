@@ -22,6 +22,7 @@ from .models import (
 )
 
 MAX_HTML_BYTES = 3_000_000
+SCHEDULE_VIEWS = ("vorrunde", "rueckrunde")
 _SCORE = re.compile(r"^(\d+):(\d+)$")
 
 
@@ -37,6 +38,18 @@ def _tables(html: str):
 
 def _text(node) -> str:
     return " ".join(node.get_text(" ", strip=True).split())
+
+
+def parse_full_schedule_view(html: str) -> str | None:
+    """The ``displayTyp`` that the page's own "Spielplan (Gesamt)" link points to."""
+    if len(html) > MAX_HTML_BYTES:
+        raise ParseError("page too large")
+    for link in BeautifulSoup(html, "html.parser").find_all("a", href=True):
+        if _text(link).lower() == "spielplan (gesamt)":
+            view = parse_qs(urlparse(link["href"]).query).get("displayTyp", [None])[0]
+            if view in SCHEDULE_VIEWS:
+                return view
+    return None
 
 
 def parse_schedule(html: str) -> list[Result]:

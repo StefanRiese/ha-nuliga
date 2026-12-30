@@ -4,6 +4,7 @@ import asyncio
 import json
 import threading
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 
@@ -156,3 +157,73 @@ def test_other_http_errors_are_not_a_refusal():
     with pytest.raises(api_module.NuLigaError) as error:
         asyncio.run(api._get(f"https://{HOST}/", 10))
     assert not isinstance(error.value, api_module.NuLigaBlocked)
+
+
+def empty_schedule(linked):
+    return (
+        "<h1>Spielplan (gesamt)</h1>"
+        f'<a href="/wa/groupPage?displayTyp={linked}&amp;displayDetail=meetings&amp;group=1">'
+        "Spielplan (Gesamt)</a>"
+    ).encode()
+
+
+class ViewApi(api_module.NuLigaApi):
+    """Serves one page per displayTyp and records which were asked for."""
+
+    def __init__(self, **pages):
+        super().__init__(None, HOST)
+        self.pages, self.asked = pages, []
+
+    async def _get(self, url, limit):
+        view = parse_qs(urlparse(url).query)["displayTyp"][0]
+        self.asked.append(view)
+        return self.pages[view]
+
+
+SCHEDULE = (FIX / "group_meetings.html").read_bytes()
+
+
+def test_regular_group_needs_one_schedule_request():
+    api = ViewApi(vorrunde=SCHEDULE)
+    assert asyncio.run(api.schedule("C", "1"))
+    assert api.asked == ["vorrunde"]
+
+
+def test_main_round_schedule_is_found_and_remembered_per_group():
+    api = ViewApi(vorrunde=empty_schedule("rueckrunde"), rueckrunde=SCHEDULE)
+    assert asyncio.run(api.schedule("C", "1"))
+    assert api.asked == ["vorrunde", "rueckrunde"]
+    api.asked.clear()
+    assert asyncio.run(api.schedule("C", "1"))
+    assert api.asked == ["rueckrunde"]
+    api.asked.clear()
+    assert asyncio.run(api.schedule("C", "2"))
+    assert api.asked == ["vorrunde", "rueckrunde"]
+
+
+def test_remembered_view_is_given_up_when_the_schedule_moves():
+    api = ViewApi(vorrunde=empty_schedule("rueckrunde"), rueckrunde=SCHEDULE)
+    asyncio.run(api.schedule("C", "1"))
+    api.pages = {"vorrunde": SCHEDULE, "rueckrunde": empty_schedule("vorrunde")}
+    api.asked.clear()
+    assert asyncio.run(api.schedule("C", "1"))
+    assert asyncio.run(api.schedule("C", "1"))
+    assert api.asked == ["rueckrunde", "vorrunde", "vorrunde"]
+
+
+@pytest.mark.parametrize(
+    "page", [b"<h1>Wartung</h1>", empty_schedule("vorrunde"), empty_schedule("other")]
+)
+def test_unreadable_schedule_without_another_view_is_not_asked_twice(page):
+    api = ViewApi(vorrunde=page)
+    with pytest.raises(ParseError):
+        asyncio.run(api.schedule("C", "1"))
+    assert api.asked == ["vorrunde"]
+
+
+def test_view_that_is_empty_too_is_not_remembered():
+    api = ViewApi(vorrunde=empty_schedule("rueckrunde"), rueckrunde=empty_schedule("rueckrunde"))
+    for _ in range(2):
+        with pytest.raises(ParseError):
+            asyncio.run(api.schedule("C", "1"))
+    assert api.asked == ["vorrunde", "rueckrunde"] * 2

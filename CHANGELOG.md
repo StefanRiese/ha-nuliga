@@ -6,6 +6,11 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-30
+
+### Fixed
+- **Results of main-round groups**: for a group that follows a qualification round ("Hauptrunde"), results, form and last result were unavailable and the **Portal problem** sensor stayed on, because nuLiga keeps the schedule of such a group on a different page. The integration now finds it there. Thanks to @2012Jakob for the report and the analysis.
+
 ## [0.9.0] - 2026-12-22
 
 ### Changed

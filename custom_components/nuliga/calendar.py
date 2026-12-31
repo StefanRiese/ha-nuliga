@@ -94,7 +94,10 @@ class LeagueCalendar(NuLigaEntity, CalendarEntity):
         upcoming = [
             r
             for r in self.coordinator.data.results or []
-            if r.start is not None and not r.played and league_match_end(r, LEAGUE_MATCH_MINUTES) > now
+            if r.start is not None
+            and not r.played
+            and not r.void
+            and league_match_end(r, LEAGUE_MATCH_MINUTES) > now
         ]
         first = min(upcoming, key=lambda r: (r.start, r.number), default=None)
         return _league_event(first, self.coordinator.data.goals) if first else None
@@ -106,6 +109,7 @@ class LeagueCalendar(NuLigaEntity, CalendarEntity):
             _league_event(r, self.coordinator.data.goals)
             for r in self.coordinator.data.results or []
             if r.start is not None
+            and not r.void
             and league_match_end(r, LEAGUE_MATCH_MINUTES) > start_date
             and r.start < end_date
         ]

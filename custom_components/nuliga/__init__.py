@@ -7,7 +7,13 @@ from datetime import timedelta
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 
-from .coordinator import NuLigaConfigEntry, NuLigaCoordinator
+from .coordinator import (
+    NuLigaConfigEntry,
+    NuLigaCoordinator,
+    delete_issues,
+    goals_store,
+    ranks_store,
+)
 
 PLATFORMS = ["binary_sensor", "button", "calendar", "event", "sensor"]
 
@@ -33,3 +39,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: NuLigaConfigEntry) -> b
     if unloaded:
         entry.runtime_data.remove_repair_issue()
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: NuLigaConfigEntry) -> None:
+    """Leave nothing behind: the stored goals and ranks, and repairs of a failed setup."""
+    await goals_store(hass, entry.entry_id).async_remove()
+    await ranks_store(hass, entry.entry_id).async_remove()
+    delete_issues(hass, entry)

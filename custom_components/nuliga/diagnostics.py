@@ -31,6 +31,7 @@ async def async_get_config_entry_diagnostics(
         ),
         "last_update_success": coordinator.last_update_success,
         "portal_blocked_until": coordinator.blocked_until,
+        "reports_blocked_until": coordinator.reports_blocked_until,
         "errors": data.errors,
         "counts": {
             "meetings": len(data.meetings),

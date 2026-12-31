@@ -6,6 +6,18 @@ The section of a version is used as the release notes for that version. Write en
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-31
+
+### Changed
+- When nuLiga refuses only the match reports, only they are paused, and longer after every refusal, up to a day. The table and the results keep updating, and the repair says that just the goals are missing. Before, the wait never grew beyond an hour.
+
+### Fixed
+- A cancelled match that takes place after all is announced again, as an added match. A match that is already cancelled when it first appears is no longer announced as added.
+- Matches of a withdrawn team no longer show up in the league calendar and in **League this week**.
+- **Reconfigure** to another team in the same league no longer keeps the table trend of the old team.
+- A page or calendar with unexpected content no longer makes all entities unavailable: they keep the last known data, and the **Portal problem** sensor turns on.
+- Deleting a team also deletes its stored goals and table trend.
+
 ## [0.9.2] - 2026-12-30
 
 ### Fixed

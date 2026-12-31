@@ -11,7 +11,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.nuliga.calendar import _league_event
+from custom_components.nuliga.calendar import LeagueCalendar, _league_event
 from custom_components.nuliga.client import Goals, ParseError, Result
 from custom_components.nuliga.client.api import NuLigaBlocked, NuLigaError
 from custom_components.nuliga.const import (
@@ -722,6 +722,47 @@ async def test_new_league_forgets_old_ranks(hass: HomeAssistant, portal) -> None
     assert 99 not in fresh.rank_history
 
 
+async def test_another_team_of_the_league_forgets_only_the_ranks(
+    hass: HomeAssistant, portal
+) -> None:
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    # the entry points at another team of the league the flow will choose
+    hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_TEAMTABLE: "1"})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+    goals = set(coordinator.data.goals)
+    assert goals
+    await coordinator._rank_store.async_save({"99": 1})
+    result = await entry.start_reconfigure_flow(hass)
+    options = result["data_schema"].schema["team"].config["options"]
+    same = next(o["value"] for o in options if o["value"].endswith("|492433|männliche Jugend E"))
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_CHAMPIONSHIP: same.split("|")[0]}
+    )
+    await hass.config_entries.flow.async_configure(result["flow_id"], {"team": same})
+    await hass.async_block_till_done()
+    assert entry.data[CONF_TEAMTABLE] == "2237065"
+    assert 99 not in entry.runtime_data.rank_history
+    assert goals <= set(entry.runtime_data.data.goals)
+
+
+async def test_void_matches_are_not_in_the_league_calendar(hass: HomeAssistant, portal) -> None:
+    entry = await setup(hass)
+    coordinator = entry.runtime_data
+    calendar = LeagueCalendar(coordinator)
+    first = calendar.event
+    coordinator.data.results = [
+        replace(r, status="ZH") if f"league-{r.number}" == first.uid else r
+        for r in coordinator.data.results
+    ]
+    assert calendar.event.uid != first.uid
+    start = dt_util.now()
+    events = await calendar.async_get_events(hass, start, start + timedelta(days=200))
+    assert events and first.uid not in {e.uid for e in events}
+
+
 async def test_opponents_sensor(hass: HomeAssistant, portal) -> None:
     entry = await setup(hass)
     state = hass.states.get(entity_ids(hass)["opponents"])
@@ -867,6 +908,83 @@ async def test_unloading_removes_the_refusal_repair(hass: HomeAssistant, portal)
         await entry.runtime_data.async_refresh()
     assert blocked_issue(hass, entry) is not None
     assert await hass.config_entries.async_unload(entry.entry_id)
+    assert blocked_issue(hass, entry) is None
+
+
+async def test_refused_reports_wait_longer_each_time_without_the_league_pages(
+    hass: HomeAssistant, portal, freezer
+) -> None:
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    target = "custom_components.nuliga.client.api.NuLigaApi.report_score"
+    waits = []
+    with patch(target, side_effect=NuLigaBlocked("HTTP 403")) as reports:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        coordinator = entry.runtime_data
+        waits.append(coordinator.reports_blocked_until - dt_util.utcnow())
+        assert blocked_issue(hass, entry).translation_key == "reports_blocked"
+
+        await coordinator.async_refresh()  # during the wait: league pages yes, reports no
+        assert reports.call_count == 1
+        assert "results" not in coordinator.data.errors and coordinator.blocked_until is None
+        assert hass.states.get(entity_ids(hass)["portal_problem"]).state == "on"
+
+        for _ in range(6):
+            freezer.move_to(coordinator.reports_blocked_until + timedelta(minutes=1))
+            await coordinator.async_refresh()
+            waits.append(coordinator.reports_blocked_until - dt_util.utcnow())
+            assert "results" not in coordinator.data.errors
+    assert waits == [timedelta(hours=h) for h in (1, 2, 4, 8, 16, 24, 24)]
+
+    freezer.move_to(coordinator.reports_blocked_until + timedelta(minutes=1))
+    await coordinator.async_refresh()  # answered again
+    assert coordinator.data.goals and coordinator.reports_blocked_until is None
+    assert blocked_issue(hass, entry) is None
+    assert hass.states.get(entity_ids(hass)["portal_problem"]).state == "off"
+
+
+async def test_unexpected_calendar_content_keeps_the_old_data(hass: HomeAssistant, portal) -> None:
+    entry = await setup(hass)
+    coordinator = entry.runtime_data
+    before = coordinator.data.meetings
+    portal.clear_requests()
+    portal.get(re.compile(r".*groupPage\?"), text=(FIX / "group_page.html").read_text())
+    portal.get(
+        re.compile(r".*getTeamMeetingsWebcal\?"), content=ICS_BYTES.replace(b"DTSTART", b"X-START")
+    )
+    await coordinator.async_refresh()
+    assert coordinator.last_update_success
+    assert coordinator.data.meetings == before
+    state = hass.states.get(entity_ids(hass)["portal_problem"])
+    assert state.state == "on" and state.attributes["failed"] == ["calendar"]
+
+
+async def test_removing_a_team_deletes_its_stored_data(
+    hass: HomeAssistant, portal, hass_storage
+) -> None:
+    entry = await setup(hass)
+    keys = {f"{DOMAIN}.{entry.entry_id}.{name}" for name in ("goals", "ranks")}
+    assert keys <= set(hass_storage)
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert not keys & set(hass_storage)
+
+
+async def test_removing_a_team_whose_setup_was_refused_deletes_the_repair(
+    hass: HomeAssistant, portal
+) -> None:
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.nuliga.client.api.NuLigaApi.meetings",
+        side_effect=NuLigaBlocked("HTTP 403"),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert blocked_issue(hass, entry) is not None
+    await hass.config_entries.async_remove(entry.entry_id)
     assert blocked_issue(hass, entry) is None
 
 

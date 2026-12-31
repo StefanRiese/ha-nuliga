@@ -122,6 +122,10 @@
       "title": "nuLiga refuses requests for {team}",
       "description": "The portal {portal} answers the league pages with \"Access Denied\" (HTTP 403). This comes from the portal's bot protection, not from Home Assistant. The calendar keeps working, but the table, the results and the goals are not updated. The integration asks again at {retry}, then waits longer after each refusal. This message disappears by itself once the portal answers again. If it stays for days, report it at {issues_url}."
     },
+    "reports_blocked": {
+      "title": "nuLiga refuses match reports for {team}",
+      "description": "The portal {portal} answers the match reports with \"Access Denied\" (HTTP 403). This comes from the portal's bot protection, not from Home Assistant. The calendar, the table and the results keep working, but the goals of new matches are missing. The integration asks again at {retry}, then waits longer after each refusal. This message disappears by itself once the portal answers again. If it stays for days, report it at {issues_url}."
+    },
     "season_ended": {
       "title": "Season of {team} is over",
       "description": "{team} has no upcoming matches and the last one was more than three weeks ago. When the new season has started on the portal, open **Settings → Devices & services → nuLiga**, choose the three-dot menu of this team and select **Reconfigure** to pick its new league."

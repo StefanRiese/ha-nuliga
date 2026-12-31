@@ -59,6 +59,11 @@ class Result:
         return self.home_points is not None
 
     @property
+    def void(self) -> bool:
+        """A match of a withdrawn team: it does not take place and does not count."""
+        return self.status in WITHDRAWN
+
+    @property
     def score_is_goals(self) -> bool:
         """The score is in goals: league points of a match always add up to 2."""
         return self.played and self.home_points + self.away_points != 2

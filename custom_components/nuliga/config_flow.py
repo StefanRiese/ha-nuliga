@@ -15,7 +15,6 @@ from homeassistant.config_entries import (
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.storage import Store
 
 from .client import ClubHit, ClubTeam, GroupTeam, ParseError
 from .client.api import NuLigaApi, NuLigaError, normalize_host, valid_host
@@ -37,6 +36,7 @@ from .const import (
     MAX_INTERVAL_MINUTES,
     MIN_INTERVAL_MINUTES,
 )
+from .coordinator import goals_store, ranks_store
 
 MAX_CLUB_RESULTS = 50
 MIN_SEARCH_LENGTH = 2
@@ -262,8 +262,11 @@ class NuLigaConfigFlow(ConfigFlow, domain=DOMAIN):
             ):
                 # A new league starts from scratch: the remembered goals and
                 # ranks belong to the old one.
-                for name in ("goals", "ranks"):
-                    await Store(self.hass, 1, f"{DOMAIN}.{current.entry_id}.{name}").async_remove()
+                await goals_store(self.hass, current.entry_id).async_remove()
+                await ranks_store(self.hass, current.entry_id).async_remove()
+            elif current.data[CONF_TEAMTABLE] != data[CONF_TEAMTABLE]:
+                # Another team of the same league: only the ranks are the old team's own.
+                await ranks_store(self.hass, current.entry_id).async_remove()
             return self.async_update_reload_and_abort(
                 current, unique_id=unique_id, title=title, data_updates=data
             )

@@ -30,7 +30,7 @@ APP_PATH = "/cgi-bin/WebObjects/nuLigaHBDE.woa/wa/"  # handball
 _HOST = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)*\.liga\.nu$")
 # Kept in step with manifest.json (tests check it). The project URL lets the
 # portal's operators see who is calling and how to reach us.
-VERSION = "0.9.2"
+VERSION = "0.9.3"
 USER_AGENT = f"ha-nuliga/{VERSION} (+https://github.com/StefanRiese/ha-nuliga)"
 
 
@@ -109,7 +109,13 @@ class NuLigaApi:
         return (await self._get(url, MAX_HTML_BYTES)).decode("utf-8", errors="replace")
 
     async def _parse(self, parser: Callable[..., Any], *args: Any) -> Any:
-        return await self._run_job(parser, *args)
+        """Run a parser. Whatever it trips over in the content is a ParseError for callers."""
+        try:
+            return await self._run_job(parser, *args)
+        except ParseError:
+            raise
+        except (ValueError, LookupError, TypeError, AttributeError) as error:
+            raise ParseError(f"unexpected content ({type(error).__name__}: {error})") from error
 
     async def search_clubs(self, term: str):
         """Clubs whose name contains ``term`` (the portal's own search)."""

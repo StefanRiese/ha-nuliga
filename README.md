@@ -70,7 +70,7 @@ Open **Settings → Devices & services → nuLiga**, choose **Configure** on the
 
 ### When the portal refuses requests
 
-nuLiga's portal sits behind bot protection that sometimes answers "Access Denied" (HTTP 403). The calendar usually keeps working, but the table, the results and the goals stop updating and stay at their last known values. The integration then leaves the league pages alone for an hour, doubling the wait after every further refusal up to a day, and shows a repair under **Settings → Repairs** with the time of the next attempt. The repair disappears once the portal answers again. Every request names the integration and this project's page in its User-Agent, so the portal's operators can see who is asking. To be notified when this happens, use the *Portal problem* blueprint below.
+nuLiga's portal sits behind bot protection that sometimes answers "Access Denied" (HTTP 403). The calendar usually keeps working, but the table, the results and the goals stop updating and stay at their last known values. The integration then leaves the league pages alone for an hour, doubling the wait after every further refusal up to a day, and shows a repair under **Settings → Repairs** with the time of the next attempt. If only the match reports are refused, only they are paused in the same way, and the table and the results keep updating. The repair disappears once the portal answers again. Every request names the integration and this project's page in its User-Agent, so the portal's operators can see who is asking. To be notified when this happens, use the *Portal problem* blueprint below.
 
 ### Event data
 

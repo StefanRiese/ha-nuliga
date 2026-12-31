@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from .models import WITHDRAWN, Goals, Meeting, Result, StandingsRow
+from .models import Goals, Meeting, Result, StandingsRow
 
 
 def next_meeting(meetings: list[Meeting], now: datetime) -> Meeting | None:
@@ -49,6 +49,8 @@ def detect_changes(
 ) -> list[dict]:
     """Added, rescheduled, cancelled matches and new results. Past matches are ignored.
 
+    A cancelled match that takes place after all counts as added.
+
     With ``team``, results of other teams in the league are left out.
     """
     changes: list[dict] = []
@@ -58,9 +60,11 @@ def detect_changes(
         if meeting.end <= now and (previous is None or previous.end <= now):
             continue
         base = {"number": meeting.number, "home": meeting.home, "away": meeting.away}
-        if previous is None:
+        if meeting.cancelled and (previous is None or previous.cancelled):
+            continue  # was never announced, or its cancellation already was
+        if previous is None or (previous.cancelled and not meeting.cancelled):
             changes.append({**base, "change": "added", "start": meeting.start.isoformat()})
-        elif meeting.cancelled and not previous.cancelled:
+        elif meeting.cancelled:
             changes.append({**base, "change": "cancelled", "start": previous.start.isoformat()})
         elif previous.start != meeting.start or previous.venue != meeting.venue:
             changes.append(
@@ -220,14 +224,19 @@ def rank_change(history: dict[int, int], played: int, rank: int) -> int | None:
 def league_week(
     results: list[Result], reference: datetime | None
 ) -> list[Result]:
-    """All league matches in the calendar week (Monday to Sunday) of ``reference``."""
+    """All league matches in the calendar week (Monday to Sunday) of ``reference``.
+
+    Void matches of a withdrawn team are left out.
+    """
     if reference is None:
         return []
     week = reference.isocalendar()[:2]
     found = [
         r
         for r in results
-        if r.start is not None and r.start.astimezone(reference.tzinfo).isocalendar()[:2] == week
+        if r.start is not None
+        and not r.void
+        and r.start.astimezone(reference.tzinfo).isocalendar()[:2] == week
     ]
     return sorted(found, key=lambda r: (r.start, r.number))
 
@@ -276,7 +285,7 @@ def head_to_head(
     rank = {row.team: row.rank for row in standings}
     pairs: dict[str, list[Result]] = {}
     for r in results:
-        if team in (r.home, r.away) and r.status not in WITHDRAWN:
+        if team in (r.home, r.away) and not r.void:
             pairs.setdefault(r.away if r.home == team else r.home, []).append(r)
 
     def leg(r: Result) -> dict:

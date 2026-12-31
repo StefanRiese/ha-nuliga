@@ -76,6 +76,46 @@ def _blocked_issue_id(entry: ConfigEntry) -> str:
     return f"portal_blocked_{entry.entry_id}"
 
 
+def goals_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, list]]:
+    """The scores read from match reports."""
+    return Store(hass, 1, f"{DOMAIN}.{entry_id}.goals")
+
+
+def ranks_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, int]]:
+    """The team's rank after each matchday."""
+    return Store(hass, 1, f"{DOMAIN}.{entry_id}.ranks")
+
+
+def delete_issues(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    ir.async_delete_issue(hass, DOMAIN, _issue_id(entry))
+    ir.async_delete_issue(hass, DOMAIN, _blocked_issue_id(entry))
+
+
+class Backoff:
+    """How long to leave the portal alone after a refusal (HTTP 403), longer each time."""
+
+    def __init__(self) -> None:
+        self.until: datetime | None = None
+        self._wait: timedelta | None = None
+
+    @property
+    def active(self) -> bool:
+        return self.until is not None and dt_util.utcnow() < self.until
+
+    def refused(self) -> bool:
+        """Start a new wait. False if one is running: one refusal per wait counts."""
+        if self.active:
+            return False
+        start = timedelta(minutes=BLOCK_BACKOFF_START_MINUTES)
+        longest = timedelta(minutes=BLOCK_BACKOFF_MAX_MINUTES)
+        self._wait = start if self._wait is None else min(self._wait * 2, longest)
+        self.until = dt_util.utcnow() + self._wait
+        return True
+
+    def clear(self) -> None:
+        self.until = self._wait = None
+
+
 class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
     config_entry: NuLigaConfigEntry
 
@@ -95,15 +135,24 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
         self._goals: dict[str, Goals] = {}
         # How often a report could not be read since the start.
         self._report_failures: dict[str, int] = {}
-        self._store: Store[dict[str, list]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.goals")
-        self._rank_store: Store[dict[str, int]] = Store(
-            hass, 1, f"{DOMAIN}.{entry.entry_id}.ranks"
-        )
+        self._store = goals_store(hass, entry.entry_id)
+        self._rank_store = ranks_store(hass, entry.entry_id)
         # rank of the team after n played matches, as last seen
         self.rank_history: dict[int, int] = {}
-        # Set while the portal refuses us: league pages wait until then.
-        self.blocked_until: datetime | None = None
-        self._backoff: timedelta | None = None
+        # Refused league pages (or calendar) pause the league pages and the reports,
+        # refused reports only the reports.
+        self._pages = Backoff()
+        self._reports = Backoff()
+
+    @property
+    def blocked_until(self) -> datetime | None:
+        """Set while the portal refuses us: league pages wait until then."""
+        return self._pages.until
+
+    @property
+    def reports_blocked_until(self) -> datetime | None:
+        """Set while the portal refuses match reports: only they wait until then."""
+        return self._reports.until
 
     @staticmethod
     def _minutes(entry: ConfigEntry, key: str, default: int) -> timedelta:
@@ -138,7 +187,7 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
     async def _async_update_data(self) -> TeamData:
         data = self.config_entry.data
         championship, group = data[CONF_CHAMPIONSHIP], data[CONF_GROUP]
-        if self._backing_off():
+        if self._pages.active:
             # Asking again while refused may keep the block in place.
             calendar = await self._capture(self.api.meetings(data[CONF_ICS_URL]))
             schedule = standings = NuLigaBlocked("backing off")
@@ -155,6 +204,7 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
         if isinstance(calendar, (NuLigaError, ParseError, ValueError)):
             if self.data is None:
                 # The calendar is the core data; without any the setup is retried.
+                self._update_blocked_issue()
                 raise UpdateFailed(f"Calendar refresh failed: {calendar}") from None
             if "calendar" not in self.data.errors:  # log once, not at every refresh
                 _LOGGER.warning("Calendar refresh failed, keeping the old data: %s", calendar)
@@ -169,7 +219,7 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
                 raise value
         results = None if "results" in errors else schedule
         standing_rows = None if "standings" in errors else standings
-        if not self._backing_off():
+        if not self._pages.active:
             if isinstance(schedule, NuLigaBlocked) or isinstance(standings, NuLigaBlocked):
                 self._refused()
             elif results is not None or standing_rows is not None:
@@ -186,6 +236,7 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
         new = TeamData(calendar, results, standing_rows, dict(self._goals), errors)
         self.update_interval = self._next_interval(new)
         self._update_repair_issue(new)
+        self._update_blocked_issue()
         if self.data is not None:
             self._fire_changes(new)
         return new
@@ -224,8 +275,10 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
         wanted.sort(key=lambda r: (r.start is not None, r.start or 0), reverse=True)
         # Reports that failed before wait behind the others, so they cannot block them.
         wanted.sort(key=lambda r: self._report_failures.get(r.report_id, 0))
-        if self._backing_off():
-            wanted = []  # the calendar was just refused: do not ask for more
+        if self._pages.active or self._reports.active:
+            wanted = []  # refused: do not ask for more
+        elif not wanted:
+            self._reports.clear()  # nothing left to ask for
         failed = 0
         for result in wanted[:MAX_REPORTS_PER_REFRESH]:
             try:
@@ -233,10 +286,11 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
                     result.report_id, data[CONF_CHAMPIONSHIP], data[CONF_GROUP]
                 )
                 self._report_failures.pop(result.report_id, None)
+                self._reports.clear()
                 changed = True
             except NuLigaBlocked:
                 failed += 1
-                self._refused()
+                self._reports_refused()
                 break  # the remaining reports would be refused as well
             except (NuLigaError, ParseError):
                 failed += 1
@@ -258,45 +312,56 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
         except Exception as error:  # noqa: BLE001 - sorted out by the caller
             return error
 
-    def _backing_off(self) -> bool:
-        return self.blocked_until is not None and dt_util.utcnow() < self.blocked_until
-
     def _refused(self) -> None:
-        """The portal said 403: wait before asking for league pages again, longer each time."""
-        if self._backing_off():
-            return  # one refusal per waiting period is enough to count
-        start = timedelta(minutes=BLOCK_BACKOFF_START_MINUTES)
-        longest = timedelta(minutes=BLOCK_BACKOFF_MAX_MINUTES)
-        self._backoff = start if self._backoff is None else min(self._backoff * 2, longest)
-        self.blocked_until = dt_util.utcnow() + self._backoff
+        """A league page or the calendar was refused: leave the league pages alone."""
+        if self._pages.refused():
+            _LOGGER.warning(
+                "nuLiga portal %s refuses requests (HTTP 403); table and results are paused "
+                "until %s",
+                self.config_entry.data[CONF_PORTAL],
+                self._local(self._pages.until),
+            )
+
+    def _reports_refused(self) -> None:
+        """A match report was refused although the league pages came through."""
+        if self._reports.refused():
+            _LOGGER.warning(
+                "nuLiga portal %s refuses match reports (HTTP 403); they are paused until %s",
+                self.config_entry.data[CONF_PORTAL],
+                self._local(self._reports.until),
+            )
+
+    def _accepted(self) -> None:
+        """A league page came through: the block, if any, is over."""
+        if self._pages.until is not None:
+            _LOGGER.info("nuLiga portal %s answers again", self.config_entry.data[CONF_PORTAL])
+        self._pages.clear()
+
+    @staticmethod
+    def _local(when: datetime) -> str:
+        return dt_util.as_local(when).strftime("%Y-%m-%d %H:%M")
+
+    def _update_blocked_issue(self) -> None:
+        """One repair while something is refused; the league pages matter more."""
         entry = self.config_entry
-        _LOGGER.warning(
-            "nuLiga portal %s refuses requests (HTTP 403); table and results are paused "
-            "until %s",
-            entry.data[CONF_PORTAL],
-            dt_util.as_local(self.blocked_until).strftime("%Y-%m-%d %H:%M"),
-        )
+        until = self.blocked_until or self.reports_blocked_until
+        if until is None:
+            ir.async_delete_issue(self.hass, DOMAIN, _blocked_issue_id(entry))
+            return
         ir.async_create_issue(
             self.hass,
             DOMAIN,
             _blocked_issue_id(entry),
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
-            translation_key="portal_blocked",
+            translation_key="portal_blocked" if self.blocked_until else "reports_blocked",
             translation_placeholders={
                 "team": entry.title,
                 "portal": entry.data[CONF_PORTAL],
-                "retry": dt_util.as_local(self.blocked_until).strftime("%Y-%m-%d %H:%M"),
+                "retry": self._local(until),
                 "issues_url": ISSUES_URL,
             },
         )
-
-    def _accepted(self) -> None:
-        """A league page came through: the block, if any, is over."""
-        if self._backoff is not None:
-            _LOGGER.info("nuLiga portal %s answers again", self.config_entry.data[CONF_PORTAL])
-        self.blocked_until = self._backoff = None
-        ir.async_delete_issue(self.hass, DOMAIN, _blocked_issue_id(self.config_entry))
 
     def _update_repair_issue(self, data: TeamData) -> None:
         entry = self.config_entry
@@ -314,8 +379,7 @@ class NuLigaCoordinator(DataUpdateCoordinator[TeamData]):
             ir.async_delete_issue(self.hass, DOMAIN, _issue_id(entry))
 
     def remove_repair_issue(self) -> None:
-        ir.async_delete_issue(self.hass, DOMAIN, _issue_id(self.config_entry))
-        ir.async_delete_issue(self.hass, DOMAIN, _blocked_issue_id(self.config_entry))
+        delete_issues(self.hass, self.config_entry)
 
     def _fire_changes(self, new: TeamData) -> None:
         team = self.config_entry.data[CONF_TEAM_NAME]

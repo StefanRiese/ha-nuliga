@@ -57,7 +57,7 @@ class PortalProblemSensor(NuLigaEntity, BinarySensorEntity):
     The other entities keep showing the last known data then, so this is what tells
     that it is old. It stays available even when the whole update fails.
     Match reports that cannot be read do not count: a single missing report is not
-    worth an alarm, and a refusal of reports turns this on through the backoff.
+    worth an alarm, and a refusal of reports turns this on while they are paused.
     """
 
     _attr_translation_key = "portal_problem"
@@ -79,7 +79,8 @@ class PortalProblemSensor(NuLigaEntity, BinarySensorEntity):
             return {"calendar": "unreadable"}
         errors = coordinator.data.errors
         failures = {part: _reason(errors[key]) for part, key in _PARTS if key in errors}
-        if coordinator.blocked_until is not None and not failures:
+        blocked = coordinator.blocked_until or coordinator.reports_blocked_until
+        if blocked is not None and not failures:
             failures["reports"] = "refused"
         return failures
 
@@ -93,7 +94,7 @@ class PortalProblemSensor(NuLigaEntity, BinarySensorEntity):
         if not failures:
             return {"failed": [], "reason": None, "next_attempt": None}
         reasons = set(failures.values())
-        blocked = self.coordinator.blocked_until
+        blocked = self.coordinator.blocked_until or self.coordinator.reports_blocked_until
         return {
             "failed": list(failures),
             # One word for a notification; a refusal says the most, so it wins.

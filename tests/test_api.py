@@ -227,3 +227,30 @@ def test_view_that_is_empty_too_is_not_remembered():
         with pytest.raises(ParseError):
             asyncio.run(api.schedule("C", "1"))
     assert api.asked == ["vorrunde", "rueckrunde"] * 2
+
+
+@pytest.mark.parametrize(
+    "old, new",
+    [(b"DTSTART", b"X-START"), (b":2026", b":abcd")],
+    ids=["no start", "unreadable times"],
+)
+def test_unexpected_calendar_content_is_a_parse_error(old, new):
+    raw = (FIX / "team_meetings.ics").read_bytes().replace(old, new)
+
+    class Broken(FixtureApi):
+        async def _get(self, url, limit):
+            return raw
+
+    with pytest.raises(ParseError):
+        asyncio.run(Broken(None, HOST).meetings(f"https://{HOST}/team.ics"))
+
+
+def test_impossible_time_in_the_schedule_is_a_parse_error():
+    page = (FIX / "group_meetings_goals.html").read_bytes().replace(b"10:00", b"25:00")
+
+    class Broken(FixtureApi):
+        async def _get(self, url, limit):
+            return page
+
+    with pytest.raises(ParseError):
+        asyncio.run(Broken(None, HOST).schedule("C", "1"))

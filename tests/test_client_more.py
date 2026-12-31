@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from nuliga_client.ics import TZ  # noqa: E402
 from nuliga_client.logic import (  # noqa: E402
     detect_changes,
     last_result,
+    league_week,
     next_meeting,
     outcome,
     result_for,
@@ -257,3 +259,33 @@ def test_status_codes():
         assert parsed[number].status in WITHDRAWN and not parsed[number].played
     assert parsed[7].status is None and not parsed[7].played  # unknown code: left alone
     assert set(WALKOVER_POINTS) == {"NH", "NG", "WH", "WG"}
+
+
+def test_cancelled_and_reinstated_matches():
+    meetings = parse_team_calendar((FIX / "team_meetings.ics").read_bytes())
+    now = datetime(2026, 12, 2, tzinfo=TZ)
+    match = next(m for m in meetings if m.start > now)
+    off = replace(match, cancelled=True)
+    moved_off = replace(off, start=off.start + timedelta(hours=1))
+
+    def kinds(old, new):
+        return [c["change"] for c in detect_changes(old, new, [], [], now)]
+
+    assert kinds([], [off]) == []  # never announced, so its cancellation is no news
+    assert kinds([off], [match]) == ["added"]  # takes place after all
+    assert kinds([off], [moved_off]) == []
+    assert kinds([match], [moved_off]) == ["cancelled"]
+
+
+def test_void_matches_are_not_in_the_league_week():
+    match = next(r for r in parse_schedule(read("group_meetings.html")) if r.start)
+    void = replace(match, home_points=None, away_points=None, status="ZH")
+    assert void.void and not match.void
+    assert league_week([match, void], match.start) == [match]
+
+
+def test_standings_skip_a_row_without_numbers():
+    page = read("group_page_goals.html")
+    broken = page.replace('<td align="center">4</td>', '<td align="center">-</td>', 1)
+    assert broken != page
+    assert len(parse_standings(broken)) == len(parse_standings(page)) - 1

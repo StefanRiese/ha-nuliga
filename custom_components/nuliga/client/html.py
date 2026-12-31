@@ -132,7 +132,7 @@ def parse_standings(html: str) -> list[StandingsRow]:
         if len(values) < 7 or not values[0].isdigit():
             continue
         points = _SCORE.match(cells[points_column])
-        if not points:
+        if not points or not all(v.isdigit() for v in values[2:6]):
             continue
         rows.append(
             StandingsRow(
